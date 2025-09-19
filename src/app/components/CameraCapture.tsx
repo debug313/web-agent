@@ -1,6 +1,6 @@
 'use client';
-import { useCamera } from '@/hooks/useCamera';
-import { Button } from '@/components/ui/Button';
+import { useCamera } from '@/app/hooks/useCamera';
+import { Button } from '@/app/components/ui/Button';
 import { useCallback } from 'react';
 type CameraCaptureProps = {
   onCapture: (dataUrl: string) => void | Promise<void>;

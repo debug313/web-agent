@@ -15,9 +15,9 @@ import { z } from 'zod';
 import { WavRecorder, WavStreamPlayer } from 'wavtools';
 import { handleRefundRequest } from '../server/backendAgent.action';
 import { getToken } from '../server/token.action';
-import { App } from '@/components/App';
+import { App } from '@/app/components/App';
 import { hostedMcpTool } from '@openai/agents';
-import { CameraCapture } from '@/components/CameraCapture';
+import { CameraCapture } from '@/app/components/CameraCapture';
 
 const refundBackchannel = tool({
   name: 'refundBackchannel',

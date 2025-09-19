@@ -23,6 +23,9 @@ npm run lint            # Run Next.js linter
 - Use plain ascii text only in all code, comments, and communication
 - Do not use emojis in any code, comments, or communication with the user
 
+### Software Engineering Best Practices
+- SOLID
+
 ## Architecture & Key Design Patterns
 
 ### Transport Architecture
@@ -121,11 +124,11 @@ TWILIO_AUTH_TOKEN=...
 
 ## Current Status
 
-- ✅ Basic voice agent working (WebRTC and WebSocket)
-- ✅ MCP tools integrated (deepwiki, dnd)
-- ✅ Camera capture functional
-- ✅ Basic guardrails implemented
-- 🚧 Integration upgrade in progress (Phase 1)
-- ⏳ Supervisor pattern pending
-- ⏳ Multi-agent scenarios pending
-- ⏳ Twilio telephony future
+- Basic voice agent working (WebRTC and WebSocket)
+- MCP tools integrated (deepwiki, dnd)
+- Camera capture functional
+- Basic guardrails implemented
+- Integration upgrade in progress (Phase 1)
+- Supervisor pattern pending
+- Multi-agent scenarios pending
+- Twilio telephony future

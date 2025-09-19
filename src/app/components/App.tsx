@@ -4,8 +4,9 @@ import {
   OutputGuardrailTripwireTriggered,
   TransportEvent,
 } from '@openai/agents/realtime';
-import { History } from '@/components/History';
-import { Button } from '@/components/ui/Button';
+import { History } from '@/app/components/History';
+import { Button } from '@/app/components/ui/Button';
+import Events from '@/app/components/Events';
 import { useEffect, useState } from 'react';
 
 export type AppProps = {
@@ -36,8 +37,8 @@ export function App({
   useEffect(() => setMounted(true), []);
   return (
     <div className="flex justify-center">
-      <div className="p-4 md:max-h-screen overflow-hidden h-screen flex flex-col max-w-6xl w-full">
-        <header className="flex-none flex justify-between items-center pb-4 w-full max-w-6xl">
+      <div className="px-1 py-2 md:max-h-screen overflow-hidden h-screen flex flex-col max-w-none w-full">
+        <header className="flex-none flex justify-between items-center pb-4 w-full max-w-7xl">
           <h1 className="text-2xl font-bold">{title}</h1>
           <div className="flex gap-2">
             {isConnected && (
@@ -56,8 +57,8 @@ export function App({
             </Button>
           </div>
         </header>
-        <div className="flex gap-10 flex-col md:flex-row h-full max-h-full overflow-y-hidden">
-          <div className="flex-2/3 flex-grow overflow-y-scroll pb-24">
+        <div className="flex gap-2 flex-col md:flex-row h-full max-h-full overflow-y-hidden">
+          <div className="w-full md:w-2/5 overflow-y-scroll pb-24">
             {history ? (
               <History history={history} />
             ) : (
@@ -66,7 +67,7 @@ export function App({
               </div>
             )}
           </div>
-          <div className="flex-1/3 flex flex-col flex-grow gap-4">
+          <div className="w-full md:w-3/5 flex flex-col gap-4">
             {outputGuardrailResult && (
               <div className="flex-0 w-full p-2 border border-blue-300 rounded-md bg-blue-50 text-blue-900 text-xs self-end shadow-sm">
                 <span className="font-semibold">Guardrail:</span>{' '}
@@ -92,16 +93,26 @@ export function App({
                 )}
               </div>
             )}
-            <div
-              className="overflow-scroll w-96 max-h-64 md:h-full md:max-h-none flex-1 p-4 border border-gray-300 rounded-lg bg-white [&_pre]:bg-gray-100 [&_pre]:text-gray-900 [&_pre]:p-4 [&_pre]:rounded [&_summary]:mb-2 [&_summary]:text-gray-800 [&_summary]:cursor-pointer [&_summary]:font-medium [&>details]:border-b [&>details]:border-gray-200 [&>details]:py-2 text-xs text-gray-700"
-              id="eventLog"
-            >
-              {events.map((event, index) => (
-                <details key={index}>
-                  <summary>{event.type}</summary>
-                  <pre>{JSON.stringify(event, null, 2)}</pre>
-                </details>
-              ))}
+            {/* Events Display - Side by Side Layout - 9-19-25 */}
+            <div className="flex gap-2 w-full flex-1 overflow-hidden">
+              {/* Legacy Events Display - Left */}
+              <div
+                className="overflow-scroll w-1/2 p-3 border border-gray-300 rounded-lg bg-white [&_pre]:bg-gray-100 [&_pre]:text-gray-900 [&_pre]:p-4 [&_pre]:rounded [&_summary]:mb-2 [&_summary]:text-gray-800 [&_summary]:cursor-pointer [&_summary]:font-medium [&>details]:border-b [&>details]:border-gray-200 [&>details]:py-2 text-xs text-gray-700"
+                id="eventLog"
+              >
+                <h3 className="text-sm font-semibold mb-2">Raw Events (Legacy)</h3>
+                {events.map((event, index) => (
+                  <details key={index}>
+                    <summary>{event.type}</summary>
+                    <pre>{JSON.stringify(event, null, 2)}</pre>
+                  </details>
+                ))}
+              </div>
+
+              {/* New Events Panel using EventContext - Right */}
+              <div className="w-1/2 overflow-scroll p-3 border border-gray-300 rounded-lg bg-white">
+                <Events isExpanded={true} />
+              </div>
             </div>
           </div>
         </div>

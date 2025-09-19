@@ -15,9 +15,13 @@ import { useEffect, useRef, useState } from 'react';
 import { z } from 'zod';
 import { handleRefundRequest } from './server/backendAgent.action';
 import { getToken } from './server/token.action';
-import { App } from '@/components/App';
+import { App } from '@/app/components/App';
 import { hostedMcpTool } from '@openai/agents';
-import { CameraCapture } from '@/components/CameraCapture';
+import { CameraCapture } from '@/app/components/CameraCapture';
+import { TranscriptProvider } from '@/app/contexts/TranscriptContext';
+import { EventProvider } from '@/app/contexts/EventContext';
+import { useEvent } from '@/app/contexts/EventContext';
+import { useHandleSessionHistory } from '@/app/hooks/useHandleSessionHistory';
 
 const params = z.object({
   request: z.string(),
@@ -97,8 +101,10 @@ const guardrails: RealtimeOutputGuardrail[] = [
   },
 ];
 
-export default function Home() {
+function HomeContent() {
   const session = useRef<RealtimeSession<any> | null>(null);
+  const { logServerEvent, logClientEvent } = useEvent();
+  const sessionHistoryHandlers = useHandleSessionHistory();
   const [isConnected, setIsConnected] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
   const [outputGuardrailResult, setOutputGuardrailResult] =
@@ -125,30 +131,51 @@ export default function Home() {
     });
     session.current.on('transport_event', (event) => {
       setEvents((events) => [...events, event]);
+      // Log to EventContext as well
+      logServerEvent(event as Record<string, any>);
     });
     session.current.on('mcp_tools_changed', (tools) => {
       setMcpTools(tools.map((t) => t.name));
+      logServerEvent({ type: 'mcp_tools_changed', tools: tools.map(t => ({ name: t.name, description: t.description })) });
     });
     session.current.on(
       'guardrail_tripped',
       (_context, _agent, guardrailError) => {
         setOutputGuardrailResult(guardrailError);
+        sessionHistoryHandlers.current.handleGuardrailTripped(_context, _agent, guardrailError);
       },
     );
     session.current.on('history_updated', (history) => {
       setHistory(history);
+      sessionHistoryHandlers.current.handleHistoryUpdated(history);
     });
+
+    // Wire up additional session history handlers
+    session.current.on('history_added', sessionHistoryHandlers.current.handleHistoryAdded);
+    session.current.on('agent_tool_start', sessionHistoryHandlers.current.handleAgentToolStart);
+    session.current.on('agent_tool_end', sessionHistoryHandlers.current.handleAgentToolEnd);
+    session.current.on('transcription_delta', sessionHistoryHandlers.current.handleTranscriptionDelta);
+    session.current.on('transcription_completed', sessionHistoryHandlers.current.handleTranscriptionCompleted);
     session.current.on(
       'tool_approval_requested',
       (_context, _agent, approvalRequest) => {
         // You'll be prompted when making the tool call that requires approval in web browser.
+        logServerEvent({
+          type: 'tool_approval_requested',
+          tool: approvalRequest.approvalItem.rawItem.name,
+          arguments: approvalRequest.approvalItem.rawItem.arguments
+        });
+
         const approved = confirm(
           `Approve tool call to ${approvalRequest.approvalItem.rawItem.name} with parameters:\n ${JSON.stringify(approvalRequest.approvalItem.rawItem.arguments, null, 2)}?`,
         );
+
         if (approved) {
           session.current?.approve(approvalRequest.approvalItem);
+          logClientEvent({ type: 'tool_approved', tool: approvalRequest.approvalItem.rawItem.name });
         } else {
           session.current?.reject(approvalRequest.approvalItem);
+          logClientEvent({ type: 'tool_rejected', tool: approvalRequest.approvalItem.rawItem.name });
         }
       },
     );
@@ -158,15 +185,23 @@ export default function Home() {
     if (isConnected) {
       await session.current?.close();
       setIsConnected(false);
+      logClientEvent({ type: 'disconnected' });
     } else {
+      logClientEvent({ type: 'connection_attempt' });
+
       const token = await getToken();
       try {
         await session.current?.connect({
           apiKey: token,
         });
         setIsConnected(true);
+        logServerEvent({ type: 'connection_success' });
       } catch (error) {
         console.error('Error connecting to session', error);
+        logServerEvent({
+          type: 'connection_error',
+          error: error instanceof Error ? error.message : String(error)
+        });
       }
     }
   }
@@ -175,9 +210,11 @@ export default function Home() {
     if (isMuted) {
       await session.current?.mute(false);
       setIsMuted(false);
+      logClientEvent({ type: 'unmuted' });
     } else {
       await session.current?.mute(true);
       setIsMuted(true);
+      logClientEvent({ type: 'muted' });
     }
   }
 
@@ -203,5 +240,15 @@ export default function Home() {
         />
       </div>
     </div>
+  );
+}
+
+export default function Home() {
+  return (
+    <TranscriptProvider>
+      <EventProvider>
+        <HomeContent />
+      </EventProvider>
+    </TranscriptProvider>
   );
 }

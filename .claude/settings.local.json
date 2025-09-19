@@ -1,3 +1,11 @@
 {
+  "permissions": {
+    "allow": [
+      "Bash(npm run build-check:*)",
+      "Bash(npm run dev:*)",
+      "Bash(curl:*)",
+      "Bash(mkdir:*)"
+    ]
+  },
   "outputStyle": "Explanatory"
 }

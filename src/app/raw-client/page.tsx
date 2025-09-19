@@ -3,7 +3,7 @@
 import { TransportEvent, OpenAIRealtimeWebRTC } from '@openai/agents/realtime';
 import { useEffect, useRef, useState } from 'react';
 import { getToken } from '../server/token.action';
-import { App } from '@/components/App';
+import { App } from '@/app/components/App';
 
 export default function Home() {
   const connection = useRef<OpenAIRealtimeWebRTC | null>(null);

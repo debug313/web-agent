@@ -1,11 +1,11 @@
 import React from 'react';
 
-import ClockIcon from '@/components/icons/ClockIcon';
+import ClockIcon from '@/app/components/icons/ClockIcon';
 import {
   RealtimeMcpCallItem,
   RealtimeToolCallItem,
 } from '@openai/agents/realtime';
-import FunctionsIcon from '@/components/icons/FunctionsIcon';
+import FunctionsIcon from '@/app/components/icons/FunctionsIcon';
 import McpIcon from '../icons/McpIcon';
 
 type FunctionCallMessageProps = {
