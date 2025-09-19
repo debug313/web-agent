@@ -1,11 +1,11 @@
-### Integration Upgrade Plan: Bring voice-call-service to Reference Parity (Lean, Exact, Verified)
+### Integration Upgrade Plan: Bring web-agent (realtime-next demo) to reference-implementation\openai-realtime-agents Parity (Lean, Exact, Verified)
 
 This plan upgrades our current repository to match the essential capabilities of `reference-implementations/openai-realtime-agents` while preserving our strengths (newer Agents SDK, MCP, camera, WebSocket PCM). It lists precise file copy sources, exact destination paths, and concrete edit points.
 
 Scope focuses on: multi-agent scenarios and handoffs, supervisor-as-tool via `/api/responses`, transcript/event observability, codec/PTT controls for WebRTC, and optional moderation guardrails. It avoids overengineering (no custom handoff router, no hot-swapping beyond reconnects, no heavy config managers).
 
 Repository roots used below:
-- Current repo root: `./` (voice-call-service)
+- Current repo root: `./` (web-agent)
 - Reference repo root: `./reference-implementations/openai-realtime-agents`
 
 We verified all referenced files and APIs against the current codebase and the reference as checked into this workspace at the time of writing.
