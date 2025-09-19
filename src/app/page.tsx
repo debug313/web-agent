@@ -22,6 +22,7 @@ import { TranscriptProvider } from '@/app/contexts/TranscriptContext';
 import { EventProvider } from '@/app/contexts/EventContext';
 import { useEvent } from '@/app/contexts/EventContext';
 import { useHandleSessionHistory } from '@/app/hooks/useHandleSessionHistory';
+import { getNextResponseFromSupervisor } from '@/app/tools/supervisor';
 
 const params = z.object({
   request: z.string(),
@@ -74,10 +75,13 @@ const weatherExpert = new RealtimeAgent({
 
 const agent = new RealtimeAgent({
   name: 'Greeter',
-  instructions: 'You are a greeter',
+  instructions: `You are a helpful assistant. For complex or important queries that require careful consideration,
+    first acknowledge the user by saying something like "Let me check that for you" or "One moment please",
+    then call getNextResponseFromSupervisor to get expert guidance, and read the supervisor's response verbatim to the user.`,
   tools: [
     refundBackchannel,
     secretTool,
+    getNextResponseFromSupervisor,
     hostedMcpTool({
       serverLabel: 'deepwiki',
     }),
@@ -103,7 +107,7 @@ const guardrails: RealtimeOutputGuardrail[] = [
 
 function HomeContent() {
   const session = useRef<RealtimeSession<any> | null>(null);
-  const { logServerEvent, logClientEvent } = useEvent();
+  const { logServerEvent, logClientEvent, logHistoryItem } = useEvent();
   const sessionHistoryHandlers = useHandleSessionHistory();
   const [isConnected, setIsConnected] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
@@ -148,14 +152,30 @@ function HomeContent() {
     session.current.on('history_updated', (history) => {
       setHistory(history);
       sessionHistoryHandlers.current.handleHistoryUpdated(history);
+      // Log each history item to EventContext
+      if (Array.isArray(history)) {
+        history.forEach(item => logHistoryItem(item));
+      }
     });
 
     // Wire up additional session history handlers
     session.current.on('history_added', sessionHistoryHandlers.current.handleHistoryAdded);
     session.current.on('agent_tool_start', sessionHistoryHandlers.current.handleAgentToolStart);
     session.current.on('agent_tool_end', sessionHistoryHandlers.current.handleAgentToolEnd);
-    session.current.on('transcription_delta', sessionHistoryHandlers.current.handleTranscriptionDelta);
-    session.current.on('transcription_completed', sessionHistoryHandlers.current.handleTranscriptionCompleted);
+    // Note: transcription_delta and transcription_completed might be WebSocket-specific events
+    // Commenting out for WebRTC until we can verify the correct event names
+    // session.current.on('transcription_delta', sessionHistoryHandlers.current.handleTranscriptionDelta);
+    // session.current.on('transcription_completed', sessionHistoryHandlers.current.handleTranscriptionCompleted);
+
+    // Add missing event handlers
+    session.current.on('error', (error) => {
+      console.error('Session error:', error);
+      logServerEvent({ type: 'error', error: error instanceof Error ? error.message : String(error) });
+    });
+
+    session.current.on('audio_interrupted', () => {
+      logServerEvent({ type: 'audio_interrupted' });
+    });
     session.current.on(
       'tool_approval_requested',
       (_context, _agent, approvalRequest) => {
