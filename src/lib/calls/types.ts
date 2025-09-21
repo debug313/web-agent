@@ -26,10 +26,14 @@ export interface CallContext {
 export interface CallRecord {
   id: string;
   sid?: string;                  // Twilio Call SID (once assigned)
-  status: 'pending' | 'calling' | 'in-progress' | 'completed' | 'failed';
+  status: 'pending' | 'calling' | 'in-progress' | 'completed' | 'failed' | 'cancelled';
   context: CallContext;
   startTime: number;
   endTime?: number;
+
+  // Cancellation tracking
+  cancellationRequested?: boolean;  // Flag set when user requests cancellation
+  reason?: string;                   // Reason for completion/failure/cancellation
 
   // Results (populated after call completes)
   transcript?: string;

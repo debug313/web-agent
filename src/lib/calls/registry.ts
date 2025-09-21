@@ -49,8 +49,8 @@ class CallRegistry {
       this.sidToId.set(updates.sid, id);
     }
 
-    // If status is changing to completed/failed, set endTime
-    if ((updates.status === 'completed' || updates.status === 'failed') && !call.endTime) {
+    // If status is changing to completed/failed/cancelled, set endTime
+    if ((updates.status === 'completed' || updates.status === 'failed' || updates.status === 'cancelled') && !call.endTime) {
       updatedCall.endTime = Date.now();
     }
 
@@ -96,7 +96,7 @@ class CallRegistry {
     let deleted = 0;
 
     for (const [id, call] of this.calls.entries()) {
-      if ((call.status === 'completed' || call.status === 'failed') &&
+      if ((call.status === 'completed' || call.status === 'failed' || call.status === 'cancelled') &&
           call.startTime < cutoffTime) {
         this.calls.delete(id);
         if (call.sid) {
@@ -119,7 +119,8 @@ class CallRegistry {
       calling: 0,
       inProgress: 0,
       completed: 0,
-      failed: 0
+      failed: 0,
+      cancelled: 0
     };
 
     for (const call of this.calls.values()) {
@@ -138,6 +139,9 @@ class CallRegistry {
           break;
         case 'failed':
           stats.failed++;
+          break;
+        case 'cancelled':
+          stats.cancelled++;
           break;
       }
     }

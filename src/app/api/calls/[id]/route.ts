@@ -28,12 +28,17 @@ export async function GET(
     // Don't expose internal context or sensitive information
     const response = {
       id: call.id,
+      sid: call.sid,  // Include Twilio SID for external reference
       status: call.status,
       phoneNumber: call.context.phoneNumber,
       businessName: call.context.businessName,
       startTime: call.startTime,
       endTime: call.endTime,
       duration: call.endTime ? call.endTime - call.startTime : undefined,
+
+      // Cancellation info
+      cancellationRequested: call.cancellationRequested,
+      reason: call.reason,
 
       // Results (only available after completion)
       transcript: call.transcript,
@@ -46,7 +51,8 @@ export async function GET(
 
     // Add cache headers for efficient polling
     // Short cache for in-progress calls, longer for completed
-    const cacheTime = call.status === 'completed' || call.status === 'failed' ? 300 : 1;
+    const cacheTime = (call.status === 'completed' || call.status === 'failed' || call.status === 'cancelled')
+      ? 300 : 1;
 
     return NextResponse.json(response, {
       headers: {

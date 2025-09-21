@@ -118,6 +118,74 @@ fastify.post('/start-call', async (request, reply) => {
 });
 
 /**
+ * POST /cancel-call
+ * Authenticated endpoint to cancel in-progress calls
+ */
+fastify.post('/cancel-call', async (request, reply) => {
+  try {
+    // CRITICAL: Verify authentication
+    const bridgeSecret = request.headers['x-bridge-secret'];
+    if (!bridgeSecret || bridgeSecret !== BRIDGE_SECRET) {
+      console.warn('Unauthorized cancel attempt');
+      return reply.status(401).send({ error: 'Unauthorized' });
+    }
+
+    const { sid, callId } = request.body;
+
+    // Validate required fields
+    if (!sid) {
+      return reply.status(400).send({
+        error: 'Missing required field: sid'
+      });
+    }
+
+    console.log(`Cancelling call ${sid} for callId: ${callId}`);
+
+    try {
+      // Update the call status in Twilio to 'completed'
+      // This will trigger the call to end gracefully
+      await twilioClient.calls(sid).update({
+        status: 'completed'
+      });
+
+      console.log(`Call cancelled successfully: ${sid}`);
+
+      // Return success
+      reply.send({
+        success: true,
+        sid: sid,
+        callId: callId,
+        message: 'Call cancellation initiated'
+      });
+
+    } catch (twilioError) {
+      // Handle specific Twilio errors
+      if (twilioError.status === 404) {
+        // Call not found or already ended
+        return reply.send({
+          success: true,
+          sid: sid,
+          message: 'Call already ended or not found'
+        });
+      }
+
+      console.error('Twilio cancel error:', twilioError);
+      return reply.status(500).send({
+        error: 'Failed to cancel call',
+        details: twilioError.message
+      });
+    }
+
+  } catch (error) {
+    console.error('Error in /cancel-call:', error);
+    reply.status(500).send({
+      error: 'Internal server error',
+      details: error.message
+    });
+  }
+});
+
+/**
  * WebSocket /media-stream
  * Handles bidirectional audio streaming between Twilio and OpenAI
  */

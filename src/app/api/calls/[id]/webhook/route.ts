@@ -58,10 +58,21 @@ export async function POST(
       );
     }
 
-    // 4. Update call record based on status
+    // 4. Check for cancellation flag
+    const wasCancelled = call.cancellationRequested === true;
+
+    // 5. Update call record based on status and cancellation
     const updates: any = {
-      status: parsed.data.status
+      status: wasCancelled && parsed.data.status === 'completed'
+        ? 'cancelled'  // Override status if user cancelled
+        : parsed.data.status
     };
+
+    // Add reason if cancelled
+    if (wasCancelled && parsed.data.status === 'completed') {
+      updates.reason = 'cancelled_by_user';
+      updates.endTime = Date.now();
+    }
 
     // Add transcript if provided
     if (parsed.data.transcript) {
@@ -89,9 +100,15 @@ export async function POST(
     // Add error message if call failed
     if (parsed.data.error) {
       updates.error = parsed.data.error;
+      updates.reason = updates.reason || 'call_failed';
     }
 
-    // 5. Apply updates to registry
+    // Set endTime for completed/failed calls
+    if (parsed.data.status === 'completed' || parsed.data.status === 'failed') {
+      updates.endTime = updates.endTime || Date.now();
+    }
+
+    // 6. Apply updates to registry
     const updateSuccess = callRegistry.update(params.id, updates);
 
     if (!updateSuccess) {

@@ -146,12 +146,19 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // 5. Update status to calling
-    callRegistry.update(callId, { status: 'calling' });
+    // 5. Read the bridge response to get the Twilio SID
+    const bridgeResponse = await response.json();
 
-    // 6. Return call ID to client
+    // 6. Update status to calling WITH the Twilio SID
+    callRegistry.update(callId, {
+      status: 'calling',
+      sid: bridgeResponse.sid  // Store Twilio's call identifier
+    });
+
+    // 7. Return call ID and SID to client
     return NextResponse.json({
       callId,
+      sid: bridgeResponse.sid,  // Include SID in response for client tracking
       status: 'calling',
       message: `Initiating call to ${parsed.data.businessName || parsed.data.phoneNumber}`
     });

@@ -181,6 +181,7 @@ export const makePhoneCall = tool({
         logEvent({
           type: 'phone_call.initiated',
           callId: result.callId,
+          sid: result.sid,  // Log Twilio SID for debugging
           status: result.status
         });
       }
@@ -188,6 +189,7 @@ export const makePhoneCall = tool({
       // Return immediately with backgroundResult to avoid blocking
       return backgroundResult({
         callId: result.callId,
+        sid: result.sid,  // Include Twilio SID for tracking
         status: result.status,
         message: result.message || `Calling ${params.businessName || params.phoneNumber}. I\'ll check the status shortly.`
       });
@@ -266,6 +268,7 @@ export const checkCallStatus = tool({
 
         return backgroundResult({
           callId: callId,
+          sid: callData.sid,  // Include Twilio SID
           status: callData.status,
           message: 'The call is still in progress. I\'ll check again shortly.'
         });
@@ -296,6 +299,7 @@ export const checkCallStatus = tool({
 
         return {
           callId: callId,
+          sid: callData.sid,  // Include Twilio SID
           status: 'completed',
           message: resultMessage,
           summary: callData.summary,
@@ -317,6 +321,7 @@ export const checkCallStatus = tool({
 
         return {
           callId: callId,
+          sid: callData.sid,  // Include Twilio SID even for failed calls
           status: 'failed',
           message: `The call failed: ${callData.error || 'Unknown error'}`,
           error: callData.error
@@ -326,6 +331,7 @@ export const checkCallStatus = tool({
       // Unknown status
       return {
         callId: callId,
+        sid: callData.sid,  // Include Twilio SID
         status: callData.status,
         message: `Call status: ${callData.status}`,
         data: callData
