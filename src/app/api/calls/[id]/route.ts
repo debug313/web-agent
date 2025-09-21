@@ -11,11 +11,14 @@ export const runtime = 'nodejs';
  */
 export async function GET(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    // Await params (Next.js 15 requirement)
+    const { id } = await params;
+
     // Get the call record from registry
-    const call = callRegistry.get(params.id);
+    const call = callRegistry.get(id);
 
     if (!call) {
       return NextResponse.json(

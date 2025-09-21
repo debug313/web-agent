@@ -23,8 +23,14 @@ export function useHandleSessionHistory() {
     return content
       .map((c) => {
         if (!c || typeof c !== "object") return "";
-        if (c.type === "input_text") return c.text ?? "";
-        if (c.type === "audio") return c.transcript ?? "";
+        // Text types use .text property
+        if (c.type === "input_text" || c.type === "output_text") {
+          return c.text ?? "";
+        }
+        // Audio types use .transcript property
+        if (c.type === "input_audio" || c.type === "output_audio") {
+          return c.transcript ?? "";
+        }
         return "";
       })
       .filter(Boolean)

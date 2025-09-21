@@ -17,8 +17,12 @@ const {
   OPENAI_API_KEY,
   BRIDGE_SECRET,
   NEXT_APP_URL,
-  PORT = 6060
+  PORT = 6060,
+  DEBUG = 'false'
 } = process.env;
+
+// Convert DEBUG to boolean
+const DEBUG_MODE = DEBUG === 'true';
 
 // Clean up domain (remove protocol and trailing slashes)
 const DOMAIN = rawDomain ? rawDomain.replace(/(^\w+:|^)\/\//, '').replace(/\/+$/, '') : '';
@@ -192,6 +196,13 @@ fastify.post('/cancel-call', async (request, reply) => {
 fastify.register(async (fastify) => {
   fastify.get('/media-stream', { websocket: true }, (connection, req) => {
     console.log('Client connected to media stream');
+    console.log('Connection type:', typeof connection);
+    console.log('Connection keys:', Object.keys(connection));
+
+    // Debug: Check the actual socket
+    const socket = connection.socket || connection;
+    console.log('Socket type:', typeof socket);
+    console.log('Socket readyState:', socket.readyState);
 
     // Per-connection state
     let connectionCallId = null;
@@ -199,11 +210,28 @@ fastify.register(async (fastify) => {
     let openAiWs = null;
     let streamSid = null;
     let callStartTime = Date.now();
+    let messageCount = 0;
+    let webhookSent = false;  // Idempotency flag for webhook dispatch
 
-    // Handle incoming messages from Twilio
-    connection.on('message', (message) => {
+    // Debug: Try multiple event patterns
+    console.log('Setting up message handlers...');
+
+    // Try error event
+    connection.on('error', (error) => {
+      console.log('[ERROR EVENT] WebSocket error:', error);
+    });
+
+    // Handle incoming messages from Twilio - using 'data' event for buffer handling
+    connection.on('data', (buffer) => {
+      messageCount++;
+
+      // Convert buffer to string
+      const message = buffer.toString();
+      console.log(`[MSG ${messageCount}] Converted from buffer:`, message);
+
       try {
         const data = JSON.parse(message);
+        console.log(`[MSG ${messageCount}] Parsed:`, JSON.stringify(data, null, 2));
 
         switch (data.event) {
           case 'start':
@@ -237,6 +265,23 @@ fastify.register(async (fastify) => {
 
           case 'stop':
             console.log(`Stream stopped for callId: ${connectionCallId}`);
+            console.log(`[WEBHOOK] Checking conditions - webhookSent: ${webhookSent}, callId: ${connectionCallId}, transcript length: ${connectionTranscript.length}`);
+
+            // Send webhook if not already sent (idempotency check)
+            // Commented out transcript length requirement - send even if empty
+            // if (!webhookSent && connectionCallId && connectionTranscript.length > 0) {
+            if (!webhookSent && connectionCallId) {
+              console.log(`[WEBHOOK] Sending webhook for callId: ${connectionCallId} (transcript items: ${connectionTranscript.length})`);
+              webhookSent = true;
+              sendTranscriptToNext(connectionCallId, connectionTranscript);
+            } else {
+              console.log(`[WEBHOOK] Not sending - already sent or no callId`);
+            }
+
+            // Close OpenAI connection if still open
+            if (openAiWs && openAiWs.readyState === WebSocket.OPEN) {
+              openAiWs.close();
+            }
             break;
 
           default:
@@ -276,7 +321,8 @@ fastify.register(async (fastify) => {
             audio: {
               input: {
                 format: { type: 'audio/pcmu' },
-                turn_detection: { type: 'server_vad' }
+                turn_detection: { type: 'server_vad' },
+                transcription: { model: 'gpt-4o-mini-transcribe' }
               },
               output: {
                 format: { type: 'audio/pcmu' },
@@ -317,14 +363,84 @@ fastify.register(async (fastify) => {
         try {
           const response = JSON.parse(data);
 
-          // Log conversation items for transcript
-          if (response.type === 'conversation.item.created' ||
-              response.type === 'response.content.done') {
-            transcript.push({
-              type: response.type,
-              timestamp: new Date().toISOString(),
-              content: response
-            });
+          // Add debug logging for ALL OpenAI events (only in debug mode)
+          if (DEBUG_MODE) {
+            console.log(`[OPENAI EVENT] Type: ${response.type}`);
+          }
+
+          // Handle conversation item lifecycle events for user transcript retrieval
+          // Trigger retrieve on multiple events as SDK does
+          if (response.type === 'conversation.item.done' ||
+              response.type === 'conversation.item.input_audio_transcription.completed' ||
+              response.type === 'conversation.item.truncated') {
+
+            if (DEBUG_MODE) {
+              console.log(`[ITEM EVENT] ${response.type} - Item: ${response.item?.id || response.item_id}, role: ${response.item?.role}`);
+            }
+
+            // Get item_id from different event structures
+            const itemId = response.item?.id || response.item_id;
+            const isUser = response.item?.role === 'user' || response.type === 'conversation.item.input_audio_transcription.completed';
+
+            // If it's a user message or transcription completed, retrieve it
+            if (isUser && itemId) {
+              console.log(`[RETRIEVE] Requesting full item for user message: ${itemId}`);
+              ws.send(JSON.stringify({
+                type: 'conversation.item.retrieve',
+                item_id: itemId
+              }));
+            }
+          }
+
+          // Store ONLY final user transcripts, not deltas or audio blobs
+          // This matches the assistant transcript pattern for clean, minimal storage
+          if (response.type === 'conversation.item.retrieved') {
+            console.log(`[RETRIEVED] Got item: ${response.item?.id}, role: ${response.item?.role}`);
+
+            if (response.item?.role === 'user') {
+              // Extract transcript from input_audio content
+              const inputAudio = response.item?.content?.find(c => c.type === 'input_audio');
+              if (inputAudio?.transcript) {
+                console.log(`[USER TRANSCRIPT] "${inputAudio.transcript}"`);
+                transcript.push({
+                  type: 'user_transcript',
+                  timestamp: new Date().toISOString(),
+                  speaker: 'user',
+                  text: inputAudio.transcript
+                });
+                console.log(`[TRANSCRIPT] Current length: ${transcript.length}`);
+              }
+            }
+          }
+
+          // Store ONLY final transcripts, not delta events
+          // This reduces webhook payload size significantly
+          if (response.type === 'response.output_audio_transcript.done') {
+            // Store assistant's final transcript
+            const text = response.transcript;
+            if (text) {
+              console.log(`[ASSISTANT TRANSCRIPT] "${text}"`);
+              transcript.push({
+                type: 'assistant_transcript',
+                timestamp: new Date().toISOString(),
+                speaker: 'assistant',
+                text: text
+              });
+            }
+          }
+
+          // Also handle text output for future text modality support
+          if (response.type === 'response.output_text.done') {
+            const text = response.text;
+            if (text) {
+              console.log(`[ASSISTANT TEXT] "${text}"`);
+              transcript.push({
+                type: 'assistant_text',
+                timestamp: new Date().toISOString(),
+                speaker: 'assistant',
+                text: text
+              });
+            }
           }
 
           // Handle audio output from OpenAI
@@ -337,7 +453,7 @@ fastify.register(async (fastify) => {
                 payload: response.delta  // Already base64 encoded, no conversion needed!
               }
             };
-            connection.send(JSON.stringify(audioMessage));
+            socket.send(JSON.stringify(audioMessage));
           }
 
           // Log specific events
@@ -376,8 +492,12 @@ fastify.register(async (fastify) => {
         openAiWs.close();
       }
 
-      // Send transcript back to Next.js if we have one
-      if (connectionCallId && connectionTranscript.length > 0) {
+      // Send transcript back to Next.js if not already sent (idempotency check)
+      // Commented out transcript length requirement - send even if empty
+      // if (!webhookSent && connectionCallId && connectionTranscript.length > 0) {
+      if (!webhookSent && connectionCallId) {
+        console.log(`[WEBHOOK] Sending webhook on close for callId: ${connectionCallId} (transcript items: ${connectionTranscript.length})`);
+        webhookSent = true;
         sendTranscriptToNext(connectionCallId, connectionTranscript);
       }
 
@@ -399,17 +519,17 @@ fastify.register(async (fastify) => {
  */
 async function sendTranscriptToNext(callId, transcript) {
   try {
-    // Generate summary from transcript
-    const summary = generateSummary(transcript);
+    // Build clean conversation from transcript
+    const conversation = buildConversation(transcript);
 
-    // Extract answers to specific questions
-    const answers = extractAnswers(transcript, callContexts.get(callId));
+    // Generate summary from conversation
+    const summary = generateSummary(conversation);
 
     const payload = {
       status: 'completed',
-      transcript: JSON.stringify(transcript),
-      summary: summary,
-      answers: answers
+      transcript: JSON.stringify(transcript),  // Raw transcript for debugging
+      conversation: conversation,               // Clean conversation for agent
+      summary: summary
     };
 
     // Send webhook to Next.js
@@ -434,32 +554,58 @@ async function sendTranscriptToNext(callId, transcript) {
 }
 
 /**
- * Generate a summary from the transcript (MVP version)
+ * Build clean conversation from transcript events
  */
-function generateSummary(transcript) {
+function buildConversation(transcript) {
   if (!transcript || transcript.length === 0) {
-    return 'Call completed with no transcript available.';
-  }
-
-  // For MVP, return a basic summary
-  // In production, you would parse the transcript more intelligently
-  return `Call completed with ${transcript.length} conversation items recorded.`;
-}
-
-/**
- * Extract answers to specific questions from transcript (MVP version)
- */
-function extractAnswers(transcript, context) {
-  if (!context || !context.specificQuestions || !transcript) {
     return [];
   }
 
-  // For MVP, return placeholder answers
-  // In production, you would use NLP to extract actual answers
-  return context.specificQuestions.map((question, index) => ({
-    question: question,
-    answer: `See transcript for response to: ${question}`
-  }));
+  const conversation = [];
+
+  // Extract only the actual text from transcript events
+  for (const item of transcript) {
+    // User transcript from retrieved items
+    if (item.type === 'user_transcript' && item.text) {
+      conversation.push({
+        speaker: 'User',
+        text: item.text,
+        timestamp: item.timestamp
+      });
+    }
+
+    // Assistant transcript from final events
+    if ((item.type === 'assistant_transcript' || item.type === 'assistant_text') && item.text) {
+      conversation.push({
+        speaker: 'Assistant',
+        text: item.text,
+        timestamp: item.timestamp
+      });
+    }
+  }
+
+  return conversation;
+}
+
+/**
+ * Generate a summary from the conversation
+ */
+function generateSummary(conversation) {
+  if (!conversation || conversation.length === 0) {
+    return 'Call completed with no conversation recorded.';
+  }
+
+  // Create a brief summary
+  let summary = `Call completed successfully with ${conversation.length} exchanges. `;
+
+  const hasUserResponses = conversation.some(c => c.speaker === 'User');
+  if (hasUserResponses) {
+    summary += 'Customer provided information in response to questions.';
+  } else {
+    summary += 'No customer responses captured.';
+  }
+
+  return summary;
 }
 
 // Start the server

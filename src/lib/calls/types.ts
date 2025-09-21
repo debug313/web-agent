@@ -16,6 +16,10 @@ export interface CallContext {
   businessName?: string;
   webSearchResults?: any;        // Previous research from web tools
 
+  // Caller identity
+  callerName?: string;           // Name of person on whose behalf we're calling
+  additionalNotes?: string;      // Extra context (e.g., "Party of 4, Saturday 7pm")
+
   // Dynamic persona configuration
   persona?: {
     style: string;                // professional, casual, etc.

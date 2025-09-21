@@ -9,9 +9,11 @@ import { z } from 'zod';
 // Schema for makePhoneCall tool
 const makePhoneCallSchema = z.object({
   phoneNumber: z.string().describe('Phone number in E.164 format (e.g., +14155551234)'),
-  businessName: z.string().optional().describe('Name of the business being called'),
+  businessName: z.string().nullable().describe('Name of the business being called'),
   objective: z.string().describe('The purpose of the call - what information to gather'),
-  questions: z.array(z.string()).describe('Specific questions to ask during the call')
+  questions: z.array(z.string()).describe('Specific questions to ask during the call'),
+  callerName: z.string().nullable().describe('Name of the person on whose behalf you are calling'),
+  additionalNotes: z.string().max(500).nullable().describe('Additional context (e.g., "Party of 4, Saturday 7pm" or "Account #12345")')
 });
 
 /**
@@ -56,12 +58,22 @@ export const makePhoneCall = tool({
             // Include ALL text content types for complete history
             messageText = content
               .filter((c: any) =>
-                c.type === 'text' ||
                 c.type === 'input_text' ||
-                c.type === 'output_text' ||  // Now including output_text!
-                (c.type === 'audio' && c.transcript)  // Audio with transcript
+                c.type === 'output_text' ||
+                c.type === 'input_audio' ||
+                c.type === 'output_audio'
               )
-              .map((c: any) => c.text || c.transcript || '')
+              .map((c: any) => {
+                // Text types use .text property
+                if (c.type === 'input_text' || c.type === 'output_text') {
+                  return c.text || '';
+                }
+                // Audio types use .transcript property
+                if (c.type === 'input_audio' || c.type === 'output_audio') {
+                  return c.transcript || '';
+                }
+                return '';
+              })
               .join(' ')
               .trim();
           } else if (typeof content === 'string') {
@@ -145,8 +157,10 @@ export const makePhoneCall = tool({
         specificQuestions: params.questions,
         businessName: params.businessName,
         conversationHistory: conversationHistory,  // Now guaranteed to be non-empty
-        // You can add persona configuration here if needed
-        // persona: { style: 'professional', voice: 'alloy' }
+        callerName: params.callerName,
+        additionalNotes: params.additionalNotes,
+        // Default to professional persona
+        persona: { style: 'professional', voice: 'alloy' }
       };
 
       // Make the API call to start the phone call

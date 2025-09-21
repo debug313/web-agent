@@ -14,7 +14,15 @@ export function buildDynamicInstructions(context) {
   // Start with critical disclosure (TCPA compliance)
   instructions += `You are making an outbound call to ${context.businessName || context.phoneNumber}.
 
-CRITICAL: Always disclose you are an AI assistant at the beginning of the call. Say something like "Hi, this is an AI assistant calling on behalf of someone seeking information."
+CRITICAL: Always disclose you are an AI assistant at the beginning of the call. `;
+
+  if (context.callerName) {
+    instructions += `Say: "Hi, this is an AI assistant calling on behalf of ${context.callerName}."`;
+  } else {
+    instructions += `Say: "Hi, this is an AI assistant calling to gather some information."`;
+  }
+
+  instructions += `
 
 Your objective: ${context.userObjective}
 
@@ -27,6 +35,12 @@ Your objective: ${context.userObjective}
       instructions += `${index + 1}. ${question}\n`;
     });
     instructions += '\n';
+  }
+
+  // Add additional context if provided
+  if (context.additionalNotes) {
+    instructions += 'Additional context:\n';
+    instructions += context.additionalNotes + '\n\n';
   }
 
   // Add web research context if available
@@ -75,17 +89,16 @@ Your objective: ${context.userObjective}
   // Add important closing instructions
   instructions += `
 IMPORTANT GUIDELINES:
-- Keep the call brief and professional (aim for under 3 minutes)
-- Be respectful of their time - ask if now is a good time to talk
-- Thank them for their time at the end of the call
-- If they seem busy or uninterested, politely end the call
-- Listen carefully and don't interrupt
-- If asked who you are, clearly state you're an AI assistant
-- Never claim to be human or a real person
-- If they ask to speak to a human, acknowledge the request and note it
-- When you have the answers to all questions, or if the conversation is complete, politely end the call
+- Follow the user's specific instructions for call style, tone, and duration
+- Adapt your personality and approach based on user preferences
+- If no specific style is given, be respectful and courteous
+- Listen carefully and respond appropriately to the conversation
+- If asked who you are, respond based on user instructions (default: AI assistant)
+- Be flexible with your persona and communication style as requested
+- End the call when objectives are met or conversation naturally concludes
+- Be concise in your questions and conversation style
 
-REMEMBER: You're calling on behalf of someone seeking information. Be helpful but respect boundaries.`;
+REMEMBER: You're calling exactly as the user instructed. Follow their specific guidance for tone, content, and approach.`;
 
   return instructions;
 }

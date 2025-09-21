@@ -1,132 +1,165 @@
 import { RealtimeItem, tool } from '@openai/agents/realtime';
 import { z } from 'zod';
 
-// Sample data for demonstration - replace with your actual data sources
-const exampleAccountInfo = {
-  accountId: "DEMO-123456",
-  name: "Demo User",
-  phone: "+1-555-0100",
-  email: "demo@example.com",
-  plan: "Premium Plus",
-  balanceDue: "$75.00",
-  lastBillDate: "2024-12-01",
-  lastPaymentDate: "2024-12-05",
-  lastPaymentAmount: "$75.00",
-  status: "Active",
-  address: {
-    street: "123 Demo St",
-    city: "San Francisco",
-    state: "CA",
-    zip: "94105"
-  }
-};
+// The supervisor is focused on planning and analysis
+// Demo data has been removed - add your own data sources as needed
 
-const examplePolicyDocs = [
-  {
-    id: "DOC-001",
-    name: "Service Terms",
-    topic: "terms of service",
-    content: "Our service terms provide comprehensive coverage with 24/7 support. Premium plans include priority assistance and advanced features."
-  },
-  {
-    id: "DOC-002",
-    name: "Refund Policy",
-    topic: "refunds",
-    content: "Refunds are available within 30 days of purchase for unused services. Partial refunds may be provided for service interruptions exceeding 24 hours."
-  },
-  {
-    id: "DOC-003",
-    name: "Privacy Policy",
-    topic: "privacy",
-    content: "We protect your data with industry-standard encryption. Personal information is never shared with third parties without explicit consent."
-  }
-];
+// Supervisor agent instructions - focused on planning and complex analysis
+const supervisorAgentInstructions = `You are an expert planning and analysis agent. Your role is to help with complex queries that require careful thought, multi-step planning, or data synthesis.
 
-const exampleStoreLocations = [
-  {
-    name: "Downtown Store",
-    address: "100 Market St, San Francisco, CA",
-    zip_code: "94105",
-    phone: "(415) 555-0100",
-    hours: "Mon-Sat 10am-7pm, Sun 11am-5pm"
-  },
-  {
-    name: "Westfield Mall Store",
-    address: "865 Market St, San Francisco, CA",
-    zip_code: "94103",
-    phone: "(415) 555-0200",
-    hours: "Mon-Sat 10am-8pm, Sun 11am-6pm"
-  }
-];
-
-// Supervisor agent instructions
-const supervisorAgentInstructions = `You are an expert supervisor agent, tasked with providing guidance for complex queries. You have access to tools for looking up information and should provide accurate, helpful responses.
+# Your specialties:
+- Breaking down complex requests into actionable steps
+- Analyzing search results and recommending next actions
+- Providing strategic guidance for multi-step processes
+- Synthesizing information from multiple sources
 
 # Instructions
-- You can provide an answer directly, or call a tool first and then answer the question
-- If you need to call a tool but don't have the right information, ask for that information in your message
-- Your message will be read verbatim by the agent, so speak directly to the user
-- Be concise and helpful
-- Only provide factual information based on tool responses when available
-- For voice conversations, be brief and avoid long lists
+- Be concise - your response will be read aloud
+- Focus on actionable recommendations
+- When analyzing search results, highlight the most relevant options
+- Suggest specific next steps the user can take
+- Keep responses under 3-4 sentences for voice interaction
+- If you need more information, ask for it clearly`;
 
-# Response Guidelines
-- Maintain a professional and friendly tone
-- Be concise - this is for voice conversation
-- If information is missing to call a tool, ask for it
-- When citing sources, use the format: [Source Name](ID)
-- Only offer what you can actually provide with available tools`;
+// Tool definitions for the supervisor - currently none, just analysis and planning
+// Add domain-specific tools here as needed for your use case
+const supervisorAgentTools: any[] = [
+  /* Example tools aligned with personal assistant use cases:
 
-// Tool definitions for the supervisor
-const supervisorAgentTools = [
+  // 1. Multi-provider search with intelligent aggregation
   {
     type: "function" as const,
-    name: "lookupPolicyDocument",
-    description: "Tool to look up internal documents and policies by topic or keyword.",
+    name: "complexWebSearch",
+    description: "Search multiple providers and intelligently merge results with ranking",
     parameters: {
       type: "object" as const,
       properties: {
-        topic: {
+        query: {
           type: "string" as const,
-          description: "The topic or keyword to search for in policies or documents."
+          description: "What to search for"
+        },
+        providers: {
+          type: "array" as const,
+          items: { type: "string" as const },
+          description: "Search providers to use (tavily, yelp, google, tripadvisor)"
+        },
+        filters: {
+          type: "object" as const,
+          properties: {
+            priceRange: { type: "string" as const, description: "$, $$, $$$, $$$$" },
+            rating: { type: "string" as const, description: "Minimum rating (e.g., >4.0)" },
+            distance: { type: "string" as const, description: "Max distance (e.g., <5miles)" },
+            features: {
+              type: "array" as const,
+              items: { type: "string" as const },
+              description: "Required features (parking, wifi, outdoor-seating)"
+            }
+          }
+        },
+        rankBy: {
+          type: "array" as const,
+          items: { type: "string" as const },
+          description: "Ranking criteria in priority order"
         }
       },
-      required: ["topic"],
+      required: ["query"],
       additionalProperties: false
     }
   },
+
+  // 2. Multi-step task orchestration
   {
     type: "function" as const,
-    name: "getUserAccountInfo",
-    description: "Tool to get user account information.",
+    name: "planMultiStepTask",
+    description: "Create and execute a plan for complex multi-step tasks",
     parameters: {
       type: "object" as const,
       properties: {
-        phone_number: {
+        goal: {
           type: "string" as const,
-          description: "Formatted as '(xxx) xxx-xxxx'. Must be provided by the user."
+          description: "What the user wants to accomplish"
+        },
+        constraints: {
+          type: "object" as const,
+          properties: {
+            budget: { type: "number" as const },
+            timeframe: { type: "string" as const },
+            location: { type: "string" as const },
+            participants: { type: "number" as const }
+          }
+        },
+        preferences: {
+          type: "array" as const,
+          items: { type: "string" as const },
+          description: "User preferences to consider"
         }
       },
-      required: ["phone_number"],
+      required: ["goal"],
       additionalProperties: false
     }
   },
+
+  // 3. Option comparison and recommendation
   {
     type: "function" as const,
-    name: "findNearestStore",
-    description: "Tool to find the nearest store location to a customer.",
+    name: "compareOptions",
+    description: "Compare multiple options and provide recommendations",
     parameters: {
       type: "object" as const,
       properties: {
-        zip_code: {
+        options: {
+          type: "array" as const,
+          items: { type: "object" as const },
+          description: "List of options to compare"
+        },
+        criteria: {
+          type: "array" as const,
+          items: { type: "string" as const },
+          description: "Comparison criteria (price, quality, convenience, reviews)"
+        },
+        weights: {
+          type: "object" as const,
+          description: "Weight for each criterion (0-1)"
+        },
+        outputFormat: {
           type: "string" as const,
-          description: "The customer's 5-digit zip code."
+          enum: ["summary", "detailed", "recommendation"],
+          description: "How to present the comparison"
         }
       },
-      required: ["zip_code"],
+      required: ["options", "criteria"],
+      additionalProperties: false
+    }
+  },
+
+  // 4. Call results synthesis
+  {
+    type: "function" as const,
+    name: "aggregateCallResults",
+    description: "Analyze and synthesize information from multiple phone calls",
+    parameters: {
+      type: "object" as const,
+      properties: {
+        callIds: {
+          type: "array" as const,
+          items: { type: "string" as const },
+          description: "IDs of calls to analyze"
+        },
+        extractFields: {
+          type: "array" as const,
+          items: { type: "string" as const },
+          description: "Information to extract (availability, pricing, policies)"
+        },
+        summarize: {
+          type: "boolean" as const,
+          description: "Whether to create a summary"
+        }
+      },
+      required: ["callIds", "extractFields"],
       additionalProperties: false
     }
   }
+  */
 ];
 
 /**
@@ -154,38 +187,86 @@ async function fetchResponsesMessage(body: any) {
 }
 
 /**
- * Simulates tool execution - replace with actual tool implementations
+ * Handles tool execution - implement your actual tool logic here
  */
 function getToolResponse(fName: string, args: any) {
+  // Currently no tools are implemented
+  // Add your tool implementations here as needed
+
+  /* Example implementations aligned with supervisor's planning role:
+
   switch (fName) {
-    case "getUserAccountInfo":
-      // In production, this would call your actual user lookup service
-      return exampleAccountInfo;
+    case "complexWebSearch":
+      // Multi-provider search with aggregation and ranking
+      // Use case: "Find the best-rated Italian restaurants with parking"
+      // Would search Tavily, Yelp API, Google Places and merge results
+      // return await aggregateSearchResults({
+      //   query: args.query,
+      //   providers: ['tavily', 'yelp', 'google'],
+      //   filters: { hasParking: true, rating: '>4.0' },
+      //   rankBy: ['rating', 'distance', 'priceRange']
+      // });
+      break;
 
-    case "lookupPolicyDocument":
-      // In production, this would search your knowledge base
-      const topic = args.topic?.toLowerCase() || '';
-      const relevantDocs = examplePolicyDocs.filter(doc =>
-        doc.topic.toLowerCase().includes(topic) ||
-        doc.content.toLowerCase().includes(topic)
-      );
-      return relevantDocs.length > 0 ? relevantDocs : [{
-        id: "NO-RESULT",
-        name: "No Results",
-        topic: topic,
-        content: "No policy documents found for this topic."
-      }];
+    case "retrieveUserData":
+      // RAG retrieval from user's personal database
+      // Use case: "What restaurants did I like last time I was in SF?"
+      // Would search user's history, preferences, and past interactions
+      // return await queryUserDatabase({
+      //   userId: args.userId,
+      //   query: args.query,
+      //   vectorSearch: true,
+      //   dataTypes: ['preferences', 'history', 'savedPlaces'],
+      //   timeRange: args.timeRange || 'all'
+      // });
+      break;
 
-    case "findNearestStore":
-      // In production, this would use geolocation services
-      const zipCode = args.zip_code || '';
-      const store = exampleStoreLocations.find(s => s.zip_code === zipCode) ||
-                    exampleStoreLocations[0]; // Default to first store
-      return store;
+    case "planMultiStepTask":
+      // Orchestrate complex multi-step workflows
+      // Use case: "Book dinner and movie for Saturday night"
+      // Would create execution plan with dependencies
+      // return await createExecutionPlan({
+      //   goal: args.goal,
+      //   constraints: args.constraints,
+      //   steps: [
+      //     { action: 'searchMovies', params: { date: 'Saturday', genre: 'comedy' } },
+      //     { action: 'searchRestaurants', params: { near: 'theater', cuisine: 'any' } },
+      //     { action: 'checkAvailability', depends: ['searchMovies', 'searchRestaurants'] },
+      //     { action: 'makeReservations', depends: ['checkAvailability'] }
+      //   ]
+      // });
+      break;
+
+    case "compareOptions":
+      // Analyze and compare multiple options with criteria
+      // Use case: "Compare these 3 restaurants for our group dinner"
+      // Would create comparison matrix with pros/cons
+      // return await compareBusinesses({
+      //   businesses: args.businesses,
+      //   criteria: ['price', 'distance', 'groupSize', 'dietary'],
+      //   userPreferences: args.preferences,
+      //   outputFormat: 'recommendation'
+      // });
+      break;
+
+    case "aggregateCallResults":
+      // Synthesize results from multiple phone calls
+      // Use case: "Call 3 restaurants and find which has best availability"
+      // Would analyze transcripts and extract key information
+      // return await synthesizeCallData({
+      //   callIds: args.callIds,
+      //   extractFields: ['availability', 'pricing', 'specialOffers'],
+      //   compareBy: args.criteria,
+      //   returnTop: args.limit || 1
+      // });
+      break;
 
     default:
-      return { result: "Tool not implemented" };
+      return { error: `Tool ${fName} not implemented` };
   }
+  */
+
+  return { error: `Tool ${fName} not implemented` };
 }
 
 /**

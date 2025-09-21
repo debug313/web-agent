@@ -24,21 +24,24 @@ const webhookSchema = z.object({
  */
 export async function POST(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    // 1. Verify bridge authentication
+    // 1. Await params (Next.js 15 requirement)
+    const { id } = await params;
+
+    // 2. Verify bridge authentication
     const bridgeSecret = req.headers.get('x-bridge-secret');
     if (!bridgeSecret || bridgeSecret !== process.env.BRIDGE_SECRET) {
-      console.warn('Webhook authentication failed for call:', params.id);
+      console.warn('Webhook authentication failed for call:', id);
       return NextResponse.json(
         { error: 'Unauthorized' },
         { status: 401 }
       );
     }
 
-    // 2. Get the call record
-    const call = callRegistry.get(params.id);
+    // 3. Get the call record
+    const call = callRegistry.get(id);
     if (!call) {
       return NextResponse.json(
         { error: 'Call not found' },
@@ -109,10 +112,10 @@ export async function POST(
     }
 
     // 6. Apply updates to registry
-    const updateSuccess = callRegistry.update(params.id, updates);
+    const updateSuccess = callRegistry.update(id, updates);
 
     if (!updateSuccess) {
-      console.error('Failed to update call record:', params.id);
+      console.error('Failed to update call record:', id);
       return NextResponse.json(
         { error: 'Failed to update call record' },
         { status: 500 }
@@ -120,14 +123,14 @@ export async function POST(
     }
 
     // 6. Log the update for debugging
-    console.log(`Call ${params.id} updated to status: ${parsed.data.status}`);
+    console.log(`Call ${id} updated to status: ${parsed.data.status}`);
 
     // 7. Return success response
     return NextResponse.json({
       success: true,
-      id: params.id,
+      id: id,
       status: parsed.data.status,
-      message: `Call ${params.id} updated successfully`
+      message: `Call ${id} updated successfully`
     });
 
   } catch (error) {

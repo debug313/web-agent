@@ -7,7 +7,20 @@
       "Bash(mkdir:*)",
       "Bash(netstat:*)",
       "Bash(findstr:*)",
-      "Bash(taskkill:*)"
+      "Bash(taskkill:*)",
+      "Bash(npm run build:*)",
+      "Bash(timeout:*)",
+      "Bash(tasklist)",
+      "Bash(cmd //c:*)",
+      "Bash(cmd /c:*)",
+      "Bash(start cmd /k \"ngrok http 6060\")",
+      "Bash(npm start)",
+      "Bash(ngrok:*)",
+      "Bash(python:*)",
+      "Bash(telnet:*)",
+      "Bash(tasklist:*)",
+      "Bash(find:*)",
+      "Bash(git add:*)"
     ]
   },
   "outputStyle": "Explanatory"

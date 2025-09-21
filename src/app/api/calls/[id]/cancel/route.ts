@@ -43,10 +43,13 @@ function checkRateLimit(ip: string): boolean {
  */
 export async function POST(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    // 1. Rate limiting
+    // 1. Await params (Next.js 15 requirement)
+    const { id } = await params;
+
+    // 2. Rate limiting
     const ip = req.headers.get('x-forwarded-for') ||
                 req.headers.get('x-real-ip') ||
                 'unknown';
@@ -58,8 +61,8 @@ export async function POST(
       );
     }
 
-    // 2. Get the call record
-    const call = callRegistry.get(params.id);
+    // 3. Get the call record
+    const call = callRegistry.get(id);
 
     if (!call) {
       return NextResponse.json(
@@ -80,7 +83,7 @@ export async function POST(
 
     if (!call.sid) {
       // Call hasn't been initiated with Twilio yet
-      callRegistry.update(params.id, {
+      callRegistry.update(id, {
         status: 'cancelled',
         reason: 'cancelled_by_user',
         endTime: Date.now()
@@ -101,7 +104,7 @@ export async function POST(
     // }
 
     // 5. Set cancellation flag first (prevents race conditions)
-    callRegistry.update(params.id, {
+    callRegistry.update(id, {
       cancellationRequested: true
     });
 
@@ -125,7 +128,7 @@ export async function POST(
       },
       body: JSON.stringify({
         sid: call.sid,
-        callId: params.id
+        callId: id
       })
     });
 
@@ -144,7 +147,7 @@ export async function POST(
     // 7. Success response
     return NextResponse.json({
       message: 'Call cancellation requested',
-      callId: params.id,
+      callId: id,
       status: 'cancelling'
     });
 

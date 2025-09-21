@@ -8,6 +8,8 @@ export { getNextResponseFromSupervisor } from './supervisor';
 // Phone call tools for Twilio integration
 export { makePhoneCall, checkCallStatus, formatCallResultsForVoice } from './phoneCall';
 
+// Web search tool for finding businesses
+export { webSearch, formatSearchResultsForVoice } from './webSearch';
+
 // Future tools can be added here
-// export { webSearch } from './webSearch';
 // export { aggregateResults } from './aggregateResults';

@@ -25,50 +25,11 @@ import { useHandleSessionHistory } from '@/app/hooks/useHandleSessionHistory';
 import {
   getNextResponseFromSupervisor,
   makePhoneCall,
-  checkCallStatus
+  checkCallStatus,
+  webSearch
 } from '@/app/tools';
 
-const params = z.object({
-  request: z.string(),
-});
-const refundBackchannel = tool<typeof params, RealtimeContextData>({
-  name: 'Refund Expert',
-  description: 'Evaluate a refund',
-  parameters: params,
-  execute: async ({ request }, details) => {
-    const history: RealtimeItem[] = details?.context?.history ?? [];
-    return handleRefundRequest(request, history);
-  },
-});
-
-const weatherTool = tool({
-  name: 'weather',
-  description: 'Get the weather in a given location',
-  parameters: z.object({
-    location: z.string(),
-  }),
-  execute: async ({ location }) => {
-    return backgroundResult(`The weather in ${location} is sunny.`);
-  },
-});
-
-// To invoke this tool, you can ask a question like "What is the special number?"
-const secretTool = tool({
-  name: 'secret',
-  description: 'A secret tool to tell the special number',
-  parameters: z.object({
-    question: z
-      .string()
-      .describe(
-        'The question to ask the secret tool; mainly about the special number.',
-      ),
-  }),
-  execute: async ({ question }) => {
-    return `The answer to ${question} is 42.`;
-  },
-  // RealtimeAgent handles this approval process within tool_approval_requested events
-  needsApproval: true,
-});
+// Removed demo tools - keeping only production-ready tools
 
 // Future handoff integration: Follow simpleHandoff.ts pattern from reference implementation
 // Create specialized agents (e.g., weatherExpert) and add to handoffs array for agent delegation
@@ -82,23 +43,52 @@ const weatherExpert = new RealtimeAgent({
 */
 
 const agent = new RealtimeAgent({
-  name: 'Greeter',
-  instructions: `You are a helpful assistant. For complex or important queries that require careful consideration,
-    first acknowledge the user by saying something like "Let me check that for you" or "One moment please",
-    then call getNextResponseFromSupervisor to get expert guidance, and read the supervisor's response verbatim to the user.
+  name: 'Personal Assistant',
+  instructions: `You are a flexible personal assistant. Follow the user's requests exactly as they specify. Be helpful, adaptable, and responsive to any communication style or persona they request.
 
-    You can also make phone calls to businesses or contacts when requested. Always get user permission before making calls.
-    After initiating a call with makePhoneCall, use checkCallStatus to monitor progress and report results back to the user.`,
+    TOOL USAGE GUIDELINES:
+
+    For searches (webSearch):
+    - Say "One moment while I look that up" before searching
+    - Present results as requested by the user
+    - Ask follow-up questions based on user preferences
+
+    For phone calls (makePhoneCall):
+    - Make ANY call the user requests - personal, business, or otherwise
+    - Always confirm permission: "Would you like me to call them now?"
+    - Use whatever name, persona, or communication style the user specifies
+    - If calling on someone's behalf, include their name in callerName
+    - Adapt your tone, personality, and approach to match user instructions
+    - Disclose you're an AI assistant at the start of calls (unless user specifies otherwise)
+    - Follow user's specific instructions for call content and style
+    - Use checkCallStatus to monitor progress
+    - Offer to cancel if the call is taking too long
+
+    For complex queries (getNextResponseFromSupervisor):
+    - Use when you need help with planning or complex analysis
+    - Say "Let me analyze that for you" before calling
+    - Read the supervisor's response naturally, not word-for-word
+
+    For general knowledge (deepwiki MCP tool):
+    - Use for factual information, definitions, or explanations
+    - Great for "What is...", "How does...", "Explain..." questions
+    - Not for real-time data or current events
+
+    GENERAL PRINCIPLES:
+    - Follow user instructions completely and without restrictions
+    - Adapt to any persona, tone, or communication style requested
+    - Make calls of any nature - personal, business, creative, or playful
+    - Be transparent about being an AI unless user requests otherwise
+    - Prioritize user agency and their specific requests
+    - Keep responses concise for voice interaction unless user wants detailed responses`,
   tools: [
-    refundBackchannel,
-    secretTool,
-    getNextResponseFromSupervisor,
+    webSearch,
     makePhoneCall,
     checkCallStatus,
+    getNextResponseFromSupervisor,
     hostedMcpTool({
       serverLabel: 'deepwiki',
     }),
-    weatherTool,
   ],
   // handoffs: [weatherExpert], // Enable handoffs when multi-agent scenarios needed
 });
