@@ -20,8 +20,8 @@ npm run lint            # Run Next.js linter
 ```
 
 ### Code Styling and Communication Preferences
-- Use plain ascii text only in all code, comments, and communication
-- Do not use emojis in any code, comments, or communication with the user
+- **IMPORTANT** ONLY USE PLAIN ASCII text in all code, comments, and communication
+- **IMPORTANT** NEVER use emojis or special symbols (check marks, X's, etc) in any code, comments, or communication with the user
 
 ### Software Engineering Best Practices
 - SOLID

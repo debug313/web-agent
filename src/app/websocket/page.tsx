@@ -18,6 +18,8 @@ import { getToken } from '../server/token.action';
 import { App } from '@/app/components/App';
 import { hostedMcpTool } from '@openai/agents';
 import { CameraCapture } from '@/app/components/CameraCapture';
+import { TranscriptProvider } from '@/app/contexts/TranscriptContext';
+import { EventProvider } from '@/app/contexts/EventContext';
 
 const refundBackchannel = tool({
   name: 'refundBackchannel',
@@ -56,12 +58,16 @@ const weatherTool = tool({
   },
 });
 
+// Future handoff integration: Follow simpleHandoff.ts pattern from reference implementation
+// Create specialized agents (e.g., weatherExpert) and add to handoffs array for agent delegation
+/*
 const weatherExpert = new RealtimeAgent({
   name: 'Weather Expert',
   instructions:
     'You are a weather expert. You are able to answer questions about the weather.',
   tools: [weatherTool],
 });
+*/
 
 // To invoke this tool, you can ask a question like "What is the special number?"
 const secretTool = tool({
@@ -93,11 +99,12 @@ const agent = new RealtimeAgent({
       serverLabel: 'deepwiki',
     }),
     secretTool,
+    weatherTool, // Direct tool access instead of handoff for now
   ],
-  handoffs: [weatherExpert],
+  // handoffs: [weatherExpert], // Enable handoffs when multi-agent scenarios needed
 });
 
-export default function Home() {
+function WebSocketContent() {
   const session = useRef<RealtimeSession | null>(null);
   const player = useRef<WavStreamPlayer | null>(null);
   const recorder = useRef<WavRecorder | null>(null);
@@ -241,5 +248,15 @@ export default function Home() {
         />
       </div>
     </div>
+  );
+}
+
+export default function Home() {
+  return (
+    <TranscriptProvider>
+      <EventProvider>
+        <WebSocketContent />
+      </EventProvider>
+    </TranscriptProvider>
   );
 }

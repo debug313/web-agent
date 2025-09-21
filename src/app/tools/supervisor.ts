@@ -290,7 +290,7 @@ export const getNextResponseFromSupervisor = tool({
 
     // Build the request body for the Responses API
     const body: any = {
-      model: 'gpt-4o', // Using gpt-4o as gpt-4.1 may not be available
+      // Model is now handled by the server route
       input: [
         {
           type: 'message',

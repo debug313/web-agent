@@ -4,8 +4,10 @@ import { TransportEvent, OpenAIRealtimeWebRTC } from '@openai/agents/realtime';
 import { useEffect, useRef, useState } from 'react';
 import { getToken } from '../server/token.action';
 import { App } from '@/app/components/App';
+import { TranscriptProvider } from '@/app/contexts/TranscriptContext';
+import { EventProvider } from '@/app/contexts/EventContext';
 
-export default function Home() {
+function RawClientContent() {
   const connection = useRef<OpenAIRealtimeWebRTC | null>(null);
   const [isConnected, setIsConnected] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
@@ -61,5 +63,15 @@ export default function Home() {
       connect={connect}
       events={events}
     />
+  );
+}
+
+export default function Home() {
+  return (
+    <TranscriptProvider>
+      <EventProvider>
+        <RawClientContent />
+      </EventProvider>
+    </TranscriptProvider>
   );
 }

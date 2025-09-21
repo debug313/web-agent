@@ -1,0 +1,160 @@
+/**
+ * In-memory registry for managing phone call records
+ * MVP implementation using Map - can be replaced with Redis/DB later
+ */
+
+import { CallContext, CallRecord } from './types';
+
+class CallRegistry {
+  private calls = new Map<string, CallRecord>();
+  private sidToId = new Map<string, string>();  // Map Twilio SID to our internal ID
+
+  /**
+   * Create a new call record
+   */
+  create(context: CallContext): string {
+    const id = `call_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+
+    const callRecord: CallRecord = {
+      id,
+      status: 'pending',
+      context,
+      startTime: Date.now()
+    };
+
+    this.calls.set(id, callRecord);
+    return id;
+  }
+
+  /**
+   * Update an existing call record
+   */
+  update(id: string, updates: Partial<CallRecord>): boolean {
+    const call = this.calls.get(id);
+    if (!call) {
+      console.warn(`CallRegistry: Attempted to update non-existent call ${id}`);
+      return false;
+    }
+
+    // Merge updates
+    const updatedCall = { ...call, ...updates };
+
+    // If we're adding a Twilio SID, update the mapping
+    if (updates.sid && updates.sid !== call.sid) {
+      // Remove old mapping if it exists
+      if (call.sid) {
+        this.sidToId.delete(call.sid);
+      }
+      // Add new mapping
+      this.sidToId.set(updates.sid, id);
+    }
+
+    // If status is changing to completed/failed, set endTime
+    if ((updates.status === 'completed' || updates.status === 'failed') && !call.endTime) {
+      updatedCall.endTime = Date.now();
+    }
+
+    this.calls.set(id, updatedCall);
+    return true;
+  }
+
+  /**
+   * Get a call record by ID
+   */
+  get(id: string): CallRecord | undefined {
+    return this.calls.get(id);
+  }
+
+  /**
+   * Get a call record by Twilio SID
+   */
+  getBySid(sid: string): CallRecord | undefined {
+    const id = this.sidToId.get(sid);
+    if (!id) return undefined;
+    return this.calls.get(id);
+  }
+
+  /**
+   * Get all calls with a specific status
+   */
+  getByStatus(status: CallRecord['status']): CallRecord[] {
+    const results: CallRecord[] = [];
+    for (const call of this.calls.values()) {
+      if (call.status === status) {
+        results.push(call);
+      }
+    }
+    return results;
+  }
+
+  /**
+   * Delete old completed/failed calls (cleanup)
+   * Keeps calls from the last 24 hours
+   */
+  cleanup(): number {
+    const cutoffTime = Date.now() - (24 * 60 * 60 * 1000);  // 24 hours ago
+    let deleted = 0;
+
+    for (const [id, call] of this.calls.entries()) {
+      if ((call.status === 'completed' || call.status === 'failed') &&
+          call.startTime < cutoffTime) {
+        this.calls.delete(id);
+        if (call.sid) {
+          this.sidToId.delete(call.sid);
+        }
+        deleted++;
+      }
+    }
+
+    return deleted;
+  }
+
+  /**
+   * Get store statistics
+   */
+  getStats() {
+    const stats = {
+      total: this.calls.size,
+      pending: 0,
+      calling: 0,
+      inProgress: 0,
+      completed: 0,
+      failed: 0
+    };
+
+    for (const call of this.calls.values()) {
+      switch (call.status) {
+        case 'pending':
+          stats.pending++;
+          break;
+        case 'calling':
+          stats.calling++;
+          break;
+        case 'in-progress':
+          stats.inProgress++;
+          break;
+        case 'completed':
+          stats.completed++;
+          break;
+        case 'failed':
+          stats.failed++;
+          break;
+      }
+    }
+
+    return stats;
+  }
+}
+
+// Export singleton instance
+export const callRegistry = new CallRegistry();
+
+// Optional: Set up periodic cleanup (every hour)
+if (typeof setInterval !== 'undefined') {
+  setInterval(() => {
+    const deleted = callRegistry.cleanup();
+    if (deleted > 0) {
+      console.log(`CallRegistry: Cleaned up ${deleted} old call records`);
+    }
+  }, 60 * 60 * 1000);  // Run every hour
+}

@@ -50,7 +50,14 @@ export function useHandleSessionHistory() {
 
   const extractLastAssistantMessage = (history: any[] = []): any => {
     if (!Array.isArray(history)) return undefined;
-    return history.reverse().find((c: any) => c.type === 'message' && c.role === 'assistant');
+    // Iterate backwards without mutating the array
+    for (let i = history.length - 1; i >= 0; i--) {
+      const item = history[i];
+      if (item.type === 'message' && item.role === 'assistant') {
+        return item;
+      }
+    }
+    return undefined;
   };
 
   const extractModeration = (obj: any) => {

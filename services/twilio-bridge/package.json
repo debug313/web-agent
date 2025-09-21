@@ -1,0 +1,22 @@
+{
+  "name": "twilio-bridge",
+  "version": "1.0.0",
+  "description": "Twilio to OpenAI Realtime API bridge for phone calls",
+  "main": "index.js",
+  "type": "module",
+  "scripts": {
+    "start": "node index.js",
+    "dev": "node --watch index.js"
+  },
+  "dependencies": {
+    "fastify": "^4.25.2",
+    "@fastify/formbody": "^7.4.0",
+    "@fastify/websocket": "^8.3.1",
+    "ws": "^8.16.0",
+    "twilio": "^4.20.0",
+    "dotenv": "^16.3.1"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

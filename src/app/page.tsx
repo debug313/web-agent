@@ -22,7 +22,11 @@ import { TranscriptProvider } from '@/app/contexts/TranscriptContext';
 import { EventProvider } from '@/app/contexts/EventContext';
 import { useEvent } from '@/app/contexts/EventContext';
 import { useHandleSessionHistory } from '@/app/hooks/useHandleSessionHistory';
-import { getNextResponseFromSupervisor } from '@/app/tools/supervisor';
+import {
+  getNextResponseFromSupervisor,
+  makePhoneCall,
+  checkCallStatus
+} from '@/app/tools';
 
 const params = z.object({
   request: z.string(),
@@ -66,28 +70,37 @@ const secretTool = tool({
   needsApproval: true,
 });
 
+// Future handoff integration: Follow simpleHandoff.ts pattern from reference implementation
+// Create specialized agents (e.g., weatherExpert) and add to handoffs array for agent delegation
+/*
 const weatherExpert = new RealtimeAgent({
   name: 'Weather Expert',
   instructions:
     'You are a weather expert. You are able to answer questions about the weather.',
   tools: [weatherTool],
 });
+*/
 
 const agent = new RealtimeAgent({
   name: 'Greeter',
   instructions: `You are a helpful assistant. For complex or important queries that require careful consideration,
     first acknowledge the user by saying something like "Let me check that for you" or "One moment please",
-    then call getNextResponseFromSupervisor to get expert guidance, and read the supervisor's response verbatim to the user.`,
+    then call getNextResponseFromSupervisor to get expert guidance, and read the supervisor's response verbatim to the user.
+
+    You can also make phone calls to businesses or contacts when requested. Always get user permission before making calls.
+    After initiating a call with makePhoneCall, use checkCallStatus to monitor progress and report results back to the user.`,
   tools: [
     refundBackchannel,
     secretTool,
     getNextResponseFromSupervisor,
+    makePhoneCall,
+    checkCallStatus,
     hostedMcpTool({
       serverLabel: 'deepwiki',
     }),
     weatherTool,
   ],
-  handoffs: [weatherExpert],
+  // handoffs: [weatherExpert], // Enable handoffs when multi-agent scenarios needed
 });
 
 const guardrails: RealtimeOutputGuardrail[] = [
