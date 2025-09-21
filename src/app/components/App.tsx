@@ -22,7 +22,7 @@ export type AppProps = {
 };
 
 export function App({
-  title = 'Realtime Agent Demo',
+  title = 'Personal Assistant',
   isConnected,
   isMuted,
   toggleMute,
@@ -32,19 +32,27 @@ export function App({
   events,
   mcpTools = [],
 }: AppProps) {
-  // Avoid hydration mismatches when layout changes between server and client
   const [mounted, setMounted] = useState(false);
+  const [showDebug, setShowDebug] = useState(false);
   useEffect(() => setMounted(true), []);
   return (
-    <div className="flex justify-center">
-      <div className="px-1 py-2 md:max-h-screen overflow-hidden h-screen flex flex-col max-w-none w-full">
-        <header className="flex-none flex justify-between items-center pb-4 w-full max-w-7xl">
-          <h1 className="text-2xl font-bold">{title}</h1>
+    <div className="min-h-screen bg-[#1a1a1a] text-[#ececec]">
+      <div className="max-w-4xl mx-auto px-4 py-4">
+        <header className="flex justify-between items-center pb-6 border-b border-[#404040]">
+          <h1 className="text-xl font-semibold">{title}</h1>
           <div className="flex gap-2">
+            <Button
+              onClick={() => setShowDebug(!showDebug)}
+              variant="outline"
+              className="text-sm text-[#ececec]"
+            >
+              Debug
+            </Button>
             {isConnected && (
               <Button
                 onClick={toggleMute}
                 variant={isMuted ? 'primary' : 'outline'}
+                className="text-sm text-[#ececec]"
               >
                 {isMuted ? 'Unmute' : 'Mute'}
               </Button>
@@ -52,38 +60,47 @@ export function App({
             <Button
               onClick={connect}
               variant={isConnected ? 'stop' : 'primary'}
+              className="text-sm text-[#ececec]"
             >
               {isConnected ? 'Disconnect' : 'Connect'}
             </Button>
           </div>
         </header>
-        <div className="flex gap-2 flex-col md:flex-row h-full max-h-full overflow-y-hidden">
-          <div className="w-full md:w-2/5 overflow-y-scroll pb-24">
-            {history ? (
-              <History history={history} />
-            ) : (
-              <div className="h-full flex items-center justify-center text-center text-gray-500">
-                No history available
-              </div>
-            )}
-          </div>
-          <div className="w-full md:w-3/5 flex flex-col gap-4">
+        {/* Main Chat Area */}
+        <main className="py-6">
+          <div className="max-w-3xl mx-auto">
             {outputGuardrailResult && (
-              <div className="flex-0 w-full p-2 border border-blue-300 rounded-md bg-blue-50 text-blue-900 text-xs self-end shadow-sm">
+              <div className="mb-4 p-3 border border-[#404040] rounded-lg bg-[#2f2f2f] text-sm">
                 <span className="font-semibold">Guardrail:</span>{' '}
                 {outputGuardrailResult?.message ||
                   JSON.stringify(outputGuardrailResult)}
               </div>
             )}
-            {mounted && (
-              <div className="flex-0 w-full p-3 border border-zinc-200 dark:border-zinc-700 rounded-md bg-white/60 dark:bg-zinc-900/60 text-xs">
-                <h3 className="text-sm font-semibold mb-2">
-                  Available MCP Tools
-                </h3>
+
+            {history ? (
+              <History history={history} />
+            ) : (
+              <div className="flex items-center justify-center py-12 text-center text-[#a0a0a0]">
+                <div>
+                  <h2 className="text-lg font-medium mb-2">What can I help with?</h2>
+                  <p className="text-sm">Connect to start a conversation</p>
+                </div>
+              </div>
+            )}
+          </div>
+        </main>
+
+        {/* Debug Panels - Hidden by Default */}
+        {showDebug && mounted && (
+          <div className="border-t border-[#404040] pt-6 mt-6">
+            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+              {/* MCP Tools */}
+              <div className="p-4 border border-[#404040] rounded-lg bg-[#2f2f2f]">
+                <h3 className="text-sm font-semibold mb-3">MCP Tools</h3>
                 {mcpTools.length === 0 ? (
-                  <p className="text-xs text-zinc-500">None</p>
+                  <p className="text-xs text-[#a0a0a0]">None</p>
                 ) : (
-                  <ul className="list-disc pl-4 space-y-1">
+                  <ul className="space-y-1">
                     {mcpTools.map((name) => (
                       <li className="text-xs" key={name}>
                         {name}
@@ -92,30 +109,34 @@ export function App({
                   </ul>
                 )}
               </div>
-            )}
-            {/* Events Display - Side by Side Layout - 9-19-25 */}
-            <div className="flex gap-2 w-full flex-1 overflow-hidden">
-              {/* Legacy Events Display - Left */}
-              <div
-                className="overflow-scroll w-1/2 p-3 border border-gray-300 rounded-lg bg-white [&_pre]:bg-gray-100 [&_pre]:text-gray-900 [&_pre]:p-4 [&_pre]:rounded [&_summary]:mb-2 [&_summary]:text-gray-800 [&_summary]:cursor-pointer [&_summary]:font-medium [&>details]:border-b [&>details]:border-gray-200 [&>details]:py-2 text-xs text-gray-700"
-                id="eventLog"
-              >
-                <h3 className="text-sm font-semibold mb-2">Raw Events (Legacy)</h3>
-                {events.map((event, index) => (
-                  <details key={index}>
-                    <summary>{event.type}</summary>
-                    <pre>{JSON.stringify(event, null, 2)}</pre>
-                  </details>
-                ))}
+
+              {/* Raw Events */}
+              <div className="p-4 border border-[#404040] rounded-lg bg-[#2f2f2f]">
+                <h3 className="text-sm font-semibold mb-3">Raw Events</h3>
+                <div className="max-h-64 overflow-y-auto text-xs">
+                  {events.slice(-10).map((event, index) => (
+                    <details key={index} className="mb-2">
+                      <summary className="cursor-pointer text-[#a0a0a0] hover:text-[#ececec]">
+                        {event.type}
+                      </summary>
+                      <pre className="mt-1 p-2 bg-[#1a1a1a] rounded text-[10px] overflow-x-auto">
+                        {JSON.stringify(event, null, 2)}
+                      </pre>
+                    </details>
+                  ))}
+                </div>
               </div>
 
-              {/* New Events Panel using EventContext - Right */}
-              <div className="w-1/2 overflow-scroll p-3 border border-gray-300 rounded-lg bg-white">
-                <Events isExpanded={true} />
+              {/* Transport Events */}
+              <div className="p-4 border border-[#404040] rounded-lg bg-[#2f2f2f]">
+                <h3 className="text-sm font-semibold mb-3">Transport Events</h3>
+                <div className="max-h-64 overflow-y-auto">
+                  <Events isExpanded={false} />
+                </div>
               </div>
             </div>
           </div>
-        </div>
+        )}
       </div>
     </div>
   );

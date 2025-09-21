@@ -23,18 +23,16 @@ type TextMessageProps = {
 
 export function TextMessage({ text, isUser }: TextMessageProps) {
   return (
-    <div
-      className={clsx('flex flex-row gap-2', {
-        'justify-end py-2': isUser,
-      })}
-    >
-      <div
-        className={clsx('rounded-[16px]', {
-          'px-4 py-2 max-w-[90%] ml-4 text-stone-900 bg-[#ededed]': isUser,
-          'px-4 py-2 max-w-[90%] mr-4 text-black bg-white': !isUser,
-        })}
-      >
-        {text}
+    <div className="py-3 border-b border-[#404040]/30 last:border-b-0">
+      <div className="flex gap-3">
+        <div className="flex-shrink-0 w-6 h-6 rounded-full bg-[#2f2f2f] flex items-center justify-center text-xs font-medium">
+          {isUser ? 'U' : 'A'}
+        </div>
+        <div className="flex-1 min-w-0">
+          <div className="text-[#ececec] leading-relaxed whitespace-pre-wrap">
+            {text}
+          </div>
+        </div>
       </div>
     </div>
   );
