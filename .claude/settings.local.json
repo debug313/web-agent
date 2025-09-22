@@ -22,7 +22,10 @@
       "Bash(find:*)",
       "Bash(git add:*)",
       "Bash(git push:*)",
-      "Bash(/bashes)"
+      "Bash(/bashes)",
+      "WebSearch",
+      "WebFetch(domain:platform.openai.com)",
+      "Bash(git rm:*)"
     ]
   },
   "outputStyle": "Explanatory"
