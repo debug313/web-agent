@@ -77,13 +77,37 @@ export function App({
               </div>
             )}
 
-            {history ? (
+            {history && history.length > 0 ? (
               <History history={history} />
             ) : (
-              <div className="flex items-center justify-center py-12 text-center text-[#a0a0a0]">
-                <div>
-                  <h2 className="text-lg font-medium mb-2">What can I help with?</h2>
-                  <p className="text-sm">Connect to start a conversation</p>
+              <div className="flex items-center justify-center py-12">
+                <div className="max-w-2xl mx-auto text-center">
+                  <h2 className="text-lg font-medium mb-6 text-[#ececec]">What can I help with?</h2>
+
+                  {/* Getting Started Bubble */}
+                  <div className="mb-6 p-4 bg-[#2f2f2f] border border-[#404040] rounded-lg text-left">
+                    <div className="text-sm text-[#ececec] font-medium mb-1">Getting Started</div>
+                    <div className="text-sm text-[#a0a0a0]">
+                      Press "Connect" and say hello to start the conversation
+                    </div>
+                  </div>
+
+                  {/* Example Usage Bubbles */}
+                  <div className="space-y-3">
+                    <div className="text-sm text-[#a0a0a0] mb-4">Try asking me to:</div>
+
+                    <div className="p-3 bg-[#2f2f2f]/50 border border-[#404040]/50 rounded-lg text-left hover:bg-[#2f2f2f] hover:border-[#404040] transition-colors cursor-pointer">
+                      <div className="text-sm text-[#ececec]">"Call this restaurant and make a reservation for 4 people"</div>
+                    </div>
+
+                    <div className="p-3 bg-[#2f2f2f]/50 border border-[#404040]/50 rounded-lg text-left hover:bg-[#2f2f2f] hover:border-[#404040] transition-colors cursor-pointer">
+                      <div className="text-sm text-[#ececec]">"Call this business and ask about their hours"</div>
+                    </div>
+
+                    <div className="p-3 bg-[#2f2f2f]/50 border border-[#404040]/50 rounded-lg text-left hover:bg-[#2f2f2f] hover:border-[#404040] transition-colors cursor-pointer">
+                      <div className="text-sm text-[#ececec]">"Look up pizza places near me"</div>
+                    </div>
+                  </div>
                 </div>
               </div>
             )}
