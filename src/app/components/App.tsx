@@ -107,6 +107,10 @@ export function App({
                     <div className="p-3 bg-[#2f2f2f]/50 border border-[#404040]/50 rounded-lg text-left hover:bg-[#2f2f2f] hover:border-[#404040] transition-colors cursor-pointer">
                       <div className="text-sm text-[#ececec]">"Look up pizza places near me"</div>
                     </div>
+
+                    <div className="p-3 bg-[#2f2f2f]/50 border border-[#404040]/50 rounded-lg text-left hover:bg-[#2f2f2f] hover:border-[#404040] transition-colors cursor-pointer">
+                      <div className="text-sm text-[#ececec]">"Prank call my friend and tell him his new Tesla robot is on the way"</div>
+                    </div>
                   </div>
                 </div>
               </div>
