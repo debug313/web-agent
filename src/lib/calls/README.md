@@ -1,104 +1,90 @@
-# Twilio Phone Call Integration - Phase 1 Complete
+# Phone Call Integration
 
 ## Overview
 
-This directory contains the foundation components for Twilio outbound calling integration, implementing Phase 1 of the updated plan.
+This library manages AI-powered outbound phone calls through the Twilio bridge service. The AI agent can call businesses, ask questions, and return conversation summaries.
 
-## Components Implemented
+## How It Works
 
-### 1. Type Definitions (`types.ts`)
-- `CallContext`: Stores call configuration and context
-- `CallRecord`: Tracks call state and results
-- `CallSummary`: Simplified summary for passing between sessions
+```
+Browser → makePhoneCall tool → /api/calls API → Twilio Bridge → Phone Call
+                                     ↓
+                           Call Registry (tracks status)
+                                     ↓
+                           Webhook (receives results)
+```
 
-### 2. Call Registry (`registry.ts`)
-- In-memory storage using Map (MVP approach)
-- Supports CRUD operations for call records
-- Maps Twilio SIDs to internal IDs
-- Automatic cleanup of old records (24-hour retention)
-- Statistics tracking
+## Components
 
-### 3. Context Builder (`contextBuilder.ts`)
+### Types (`types.ts`)
+- `CallContext`: Call configuration and context
+- `CallRecord`: Call state tracking and results
+- `CallSummary`: Simplified summary for UI display
+
+### Call Registry (`registry.ts`)
+- In-memory call storage and tracking
+- Maps Twilio SIDs to internal call IDs
+- Automatic cleanup after 24 hours
+- CRUD operations and statistics
+
+### Context Builder (`contextBuilder.ts`)
 - `buildDynamicInstructions()`: Creates OpenAI session instructions
-- `buildInitialGreeting()`: Generates the opening message
-- `generateCallSummary()`: Creates call summaries (MVP version)
+- `buildInitialGreeting()`: Generates opening message
+- `generateCallSummary()`: Creates call summaries
 
-### 4. Environment Configuration (`.env.local`)
-- Added `BRIDGE_SECRET` for authentication
-- Added `TWILIO_BRIDGE_URL` for bridge service location
-- Removed direct Twilio credentials (they go in bridge service)
+## Call Flow
 
-## Architecture
+1. **Initiation**: User says "Call [business]" or "Call +1234567890"
+2. **Context Building**: System builds instructions with conversation history
+3. **API Call**: `/api/calls/start` creates call record and contacts bridge
+4. **Bridge Handling**: Twilio bridge makes call and manages audio
+5. **Status Updates**: Webhook receives status and transcript
+6. **Summary**: Call summary presented to user
 
-```
-RealtimeAgent (Browser)
-    ↓
-makePhoneCall tool (Phase 3)
-    ↓
-/api/calls/start (Phase 2)
-    ↓
-CallRegistry (Phase 1) <- You are here
-    ↓
-Twilio Bridge (Phase 4)
-```
+## Call Status Transitions
 
-## Usage (Future Phases)
+- `pending` → `calling` → `in_progress` → `completed`/`failed`/`no_answer`
+
+## Usage
+
+The system is integrated via the `makePhoneCall` tool in the Realtime agent:
 
 ```typescript
-import { callRegistry, buildDynamicInstructions } from '@/lib/calls';
-
-// Create a new call
-const callId = callRegistry.create({
+// Automatically called when user says "call..."
+{
   phoneNumber: '+14155551234',
-  userObjective: 'Get restaurant hours',
-  specificQuestions: ['What time do you open?'],
+  businessName: 'Pizza Palace',
+  userObjective: 'Ask about gluten-free options',
+  specificQuestions: ['Do you have gluten-free pizza?'],
   conversationHistory: 'Previous chat context...'
-});
-
-// Build instructions for OpenAI
-const instructions = buildDynamicInstructions(context);
-
-// Update call status
-callRegistry.update(callId, { status: 'calling' });
-
-// Get call results
-const call = callRegistry.get(callId);
+}
 ```
 
-## Next Steps
+## Environment Setup
 
-### Phase 2: API Routes
-- [ ] `/api/calls/start/route.ts` - Initiate calls
-- [ ] `/api/calls/[id]/route.ts` - Poll status
-- [ ] `/api/calls/[id]/webhook/route.ts` - Receive updates
+Required in `.env.local`:
 
-### Phase 3: Phone Call Tools
-- [ ] `makePhoneCall` tool for RealtimeAgent
-- [ ] `checkCallStatus` tool for polling
+```env
+BRIDGE_SECRET=your-strong-secret-here
+TWILIO_BRIDGE_URL=https://your-bridge-domain.com
+```
 
-### Phase 4: Twilio Bridge Service
-- [ ] Separate Node.js service
-- [ ] WebSocket handling
-- [ ] Audio proxying between Twilio and OpenAI
+## API Endpoints
+
+- `POST /api/calls/start` - Start new call
+- `GET /api/calls/[id]` - Get call status
+- `POST /api/calls/[id]/webhook` - Receive bridge updates
+- `POST /api/calls/[id]/cancel` - Cancel active call
+
+## Security
+
+- E.164 phone number validation
+- Bridge authentication via shared secret
+- Rate limiting on call initiation
+- Webhook signature verification
 
 ## Testing
 
-Run the simple test:
 ```bash
 npx tsx src/lib/calls/registry.test.ts
 ```
-
-## Security Notes
-
-1. **BRIDGE_SECRET**: Must be strong and shared between Next.js and bridge
-2. **Phone Validation**: E.164 format enforced
-3. **Rate Limiting**: Will be added in Phase 2
-4. **Authorization**: isNumberAllowed() commented for development
-
-## SOLID Principles Applied
-
-- **Single Responsibility**: Each module has one clear purpose
-- **Open/Closed**: CallContext extensible via optional fields
-- **Liskov Substitution**: Registry can be swapped for Redis later
-- **Interface Segregation**: Separate types for different concerns
-- **Dependency Inversion**: Components depend on interfaces, not implementations

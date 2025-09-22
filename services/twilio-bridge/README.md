@@ -23,13 +23,32 @@ npm install
 
 ### 2. Configure Environment Variables
 
-Copy `.env.example` to `.env` and fill in your values:
+Create a `.env` file with the following variables:
 
-```bash
-cp .env.example .env
+```env
+# Twilio Configuration
+TWILIO_ACCOUNT_SID=your_account_sid
+TWILIO_AUTH_TOKEN=your_auth_token
+PHONE_NUMBER_FROM=+1234567890
+
+# Domain Configuration
+DOMAIN=your-domain.ngrok.app
+PORT=6060
+
+# OpenAI Configuration
+OPENAI_API_KEY=sk-your-openai-key
+
+# Security
+BRIDGE_SECRET=your-strong-secret-here
+
+# Integration
+NEXT_APP_URL=http://localhost:3000
+
+# Development (optional)
+DEBUG=true
 ```
 
-Required variables:
+**Required variables:**
 - `TWILIO_ACCOUNT_SID` - Your Twilio account SID
 - `TWILIO_AUTH_TOKEN` - Your Twilio auth token
 - `PHONE_NUMBER_FROM` - Your Twilio phone number (E.164 format)
@@ -37,6 +56,10 @@ Required variables:
 - `OPENAI_API_KEY` - Your OpenAI API key with Realtime access
 - `BRIDGE_SECRET` - Shared secret with Next.js app
 - `NEXT_APP_URL` - URL of your Next.js application
+
+**Optional variables:**
+- `PORT` - Server port (default: 6060)
+- `DEBUG` - Enable verbose logging (default: false)
 
 ### 3. Set Up ngrok (for local development)
 
@@ -81,8 +104,34 @@ npm run dev
 
 ### 4. Transcript Collection
 - Captures all conversation items during call
+- User input transcription is enabled in OpenAI session config
 - On call end, sends transcript to Next.js via webhook
 - Next.js updates call status and stores results
+
+### 5. Webhook Payload
+When a call ends, the bridge sends this payload to Next.js:
+
+```json
+{
+  "callId": "call_123",
+  "status": "completed",
+  "transcript": "[JSON string of raw conversation items]",
+  "conversation": [
+    {
+      "type": "user_transcript",
+      "timestamp": "2023-...",
+      "speaker": "user",
+      "text": "Hello, I'd like to order pizza"
+    },
+    {
+      "type": "assistant_transcript",
+      "timestamp": "2023-...",
+      "speaker": "assistant",
+      "text": "Hello! What type of pizza would you like?"
+    }
+  ],
+  "summary": "User called to order pizza. Restaurant took order for large pepperoni."
+}
 
 ## API Endpoints
 
@@ -105,6 +154,19 @@ Initiates an outbound call.
     "conversationHistory": "user: Find pizza places...",
     "persona": { "style": "professional" }
   }
+}
+```
+
+### POST /cancel-call
+Cancels an active call.
+
+**Headers:**
+- `X-Bridge-Secret`: Authentication secret
+
+**Body:**
+```json
+{
+  "callId": "call_123"
 }
 ```
 

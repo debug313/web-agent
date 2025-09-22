@@ -1,29 +1,102 @@
-# web-agent
+# Web Agent
 
-A web agent implementation project.
+AI-powered voice agent that makes phone calls and searches the web using OpenAI's Realtime API.
 
-## Overview
+## Features
 
-This project contains the development of a web agent system with various integrations and capabilities.
+- **Voice Conversations**: Chat with AI using WebRTC voice
+- **Outbound Phone Calls**: AI agent calls businesses and contacts
+- **Web Search**: Find businesses with addresses and phone numbers
+- **Call Transcripts**: Full conversation history and summaries
+- **Mobile-First UI**: ChatGPT-style interface that works on any device
+
+## Architecture
+
+```
+Browser (WebRTC) ↔ Next.js App ↔ Twilio Bridge ↔ OpenAI Realtime API
+                       ↓
+                  Tavily Search API
+```
+
+## Quick Start
+
+### 1. Clone and Install
+
+```bash
+git clone <repository-url>
+cd web-agent
+npm install
+```
+
+### 2. Configure Environment
+
+Create `.env.local`:
+
+```env
+# OpenAI (required)
+OPENAI_API_KEY=sk-...
+
+# Twilio Bridge (required for phone calls)
+BRIDGE_SECRET=your-strong-secret-here
+TWILIO_BRIDGE_URL=https://your-bridge-domain.com
+
+# Search (optional - enables web search)
+SEARCH_PROVIDER=tavily
+TAVILY_API_KEY=tvly-...
+```
+
+### 3. Set Up Twilio Bridge
+
+The bridge service handles phone calls:
+
+```bash
+cd services/twilio-bridge
+npm install
+cp .env.example .env  # Configure Twilio credentials
+npm start
+```
+
+See `services/twilio-bridge/README.md` for detailed setup.
+
+### 4. Run the App
+
+```bash
+npm run dev
+```
+
+Open http://localhost:3000 and click "Connect" to start talking.
+
+## Usage
+
+- **Voice Chat**: Click "Connect" and speak naturally
+- **Make Calls**: Say "Call [business]" or "Call +1234567890"
+- **Web Search**: Say "Find pizza places near me"
+- **Check Status**: Call status updates appear automatically
 
 ## Project Structure
 
-- `docs/` - Documentation and specifications
-- `INTEGRATION_UPGRADE_PLAN.md` - Integration upgrade planning documentation
+- `src/app/` - Next.js app with API routes and components
+- `src/lib/calls/` - Phone call management and registry
+- `src/lib/search/` - Web search integration
+- `services/twilio-bridge/` - Separate Node.js service for Twilio
 
-## Reference Implementations
+## Development
 
-This project includes cloned reference implementations in the `reference-implementation/` directory (excluded from version control):
-- `openai-agents-js` - OpenAI JavaScript agent framework
-- `openai-realtime-agents` - OpenAI real-time agent implementations
-- `speech-assistant-openai-realtime-api-node` - Twilio speech assistant with OpenAI Realtime API
+Both the Next.js app and Twilio bridge must run simultaneously:
 
-These serve as reference materials and are not part of the main project codebase.
+```bash
+# Terminal 1: Main app
+npm run dev
 
-## Getting Started
+# Terminal 2: Bridge service
+cd services/twilio-bridge && npm run dev
 
-[Documentation will be updated as the project develops]
+# Terminal 3: Public tunnel (ngrok)
+ngrok http 6060
+```
+
+Update `TWILIO_BRIDGE_URL` with your ngrok domain.
 
 ## License
 
-[License information to be added]
+MIT
