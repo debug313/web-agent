@@ -2,160 +2,151 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-## Commands
+## Core Commands
 
-### Development Commands
+### Development
 ```bash
-# Main Next.js application
-npm run dev              # Start development server with Turbopack
-npm run build            # Build production application
-npm run start            # Start production server
-npm run lint             # Run ESLint
+# Main Next.js app (Terminal 1)
+npm run dev              # Start with Turbopack (fast refresh)
 npm run build-check      # TypeScript type checking (tsc --noEmit)
+npm run lint             # Next.js linting
 
-# Twilio Bridge Service (run in separate terminal)
+# Twilio Bridge Service (Terminal 2) - Required for phone calls
 cd services/twilio-bridge
-npm install              # Install bridge dependencies
-npm run dev              # Start bridge with auto-reload
-npm start                # Start bridge in production mode
+npm run dev              # Start bridge with nodemon
 
-# Tunnel for local development
-ngrok http 6060          # Expose bridge service publicly
+# Public Tunnel (Terminal 3) - Required for Twilio callbacks
+ngrok http 6060          # Creates public URL for bridge
 ```
 
-### Required Development Setup
-Both services must run simultaneously for full functionality:
-1. **Terminal 1**: `npm run dev` (Next.js app on port 3000)
-2. **Terminal 2**: `cd services/twilio-bridge && npm run dev` (Bridge on port 6060)
-3. **Terminal 3**: `ngrok http 6060` (Public tunnel for Twilio webhooks)
-
-## Architecture
-
-### High-Level System Design
-```
-Browser (WebRTC) ↔ Next.js App ↔ Twilio Bridge ↔ OpenAI Realtime API
-                       ↓
-                  Tavily Search API
+### Production Build
+```bash
+npm run build            # Production build
+npm run start            # Start production server
 ```
 
-### Component Architecture
-- **Next.js App**: Main application with WebRTC voice interface
-- **Twilio Bridge**: Separate Node.js service handling phone calls
-- **OpenAI Realtime API**: Powers voice conversations and tool execution
-- **Search Integration**: Tavily API for web search capabilities
+## Architecture Overview
 
-### Key Directories
-- `src/app/` - Next.js 15 app with API routes and React components
-- `src/app/tools/` - Realtime agent tools (phone calls, search, supervisor)
-- `src/lib/calls/` - Phone call management, registry, and context building
-- `src/lib/search/` - Web search integration and types
-- `services/twilio-bridge/` - Standalone bridge service for Twilio integration
+This is an AI voice agent system with two main components:
 
-## Environment Configuration
+1. **Next.js Application** (Port 3000)
+   - WebRTC voice chat using OpenAI Realtime API
+   - Mobile-first ChatGPT-style UI
+   - API routes for call management and search
+   - Client-side audio handling with wavtools
 
-### Main App (.env.local)
+2. **Twilio Bridge Service** (Port 6060)
+   - Separate Node.js service (NOT deployed to Vercel)
+   - Bridges Twilio phone calls to OpenAI Realtime API
+   - WebSocket-based audio streaming
+   - Context injection at session start (critical at contextBuilder.js)
+   - Webhook callbacks to Next.js for status updates
+
+### Communication Flow
+```
+User Browser <-> Next.js App <-> Twilio Bridge <-> Phone Network
+                      |                 |
+                      v                 v
+                 OpenAI API        OpenAI API
+                 (WebRTC)          (WebSocket)
+```
+
+## Critical Implementation Details
+
+### Phone Call Context Injection
+When initiating calls, the bridge service injects conversation context into the OpenAI session at `services/twilio-bridge/contextBuilder.js`. This includes:
+- Previous conversation history from browser session
+- Business information and user objectives
+- Specific questions to ask
+- Dynamic persona configuration
+
+### Call Status Management
+Calls progress through these states in `src/lib/calls/registry.ts`:
+- `pending` -> `calling` -> `in-progress` -> `completed/failed/cancelled`
+- Cancellation is a two-step process: flag setting then actual termination
+- Call registry maintains in-memory state (no persistence)
+
+### Authentication
+- Twilio Bridge requires `X-Bridge-Secret` header for all API calls
+- Shared secret between Next.js and bridge (`BRIDGE_SECRET` env var)
+- No user authentication system currently implemented
+
+### Environment Variables
+
+Required in `.env.local`:
 ```env
-OPENAI_API_KEY=sk-proj-...                    # OpenAI API key (required)
-SUPERVISOR_MODEL=gpt-4.1                      # Model for supervisor tool
-BRIDGE_SECRET=your-shared-secret              # Shared with bridge service
-TWILIO_BRIDGE_URL=http://localhost:6060       # Bridge service URL
-SEARCH_PROVIDER=tavily                        # Web search provider
-TAVILY_API_KEY=tvly-...                      # Search API key
+OPENAI_API_KEY=sk-...              # OpenAI API key with Realtime access
+BRIDGE_SECRET=...                   # Shared secret with Twilio bridge
+TWILIO_BRIDGE_URL=https://...      # Bridge service public URL
+
+# Optional
+SEARCH_PROVIDER=tavily              # Enable web search
+TAVILY_API_KEY=tvly-...            # Tavily API key for search
 ```
 
-### Bridge Service (services/twilio-bridge/.env)
-```env
-TWILIO_ACCOUNT_SID=AC...                     # Twilio credentials
-TWILIO_AUTH_TOKEN=...                        # Twilio auth token
-PHONE_NUMBER_FROM=+1234567890                # Twilio phone number (E.164)
-DOMAIN=your-subdomain.ngrok.app              # Public domain (no protocol)
-OPENAI_API_KEY=sk-proj-...                  # OpenAI API key
-BRIDGE_SECRET=your-shared-secret             # Must match main app
-NEXT_APP_URL=http://localhost:3000           # Main app URL
-PORT=6060                                    # Bridge service port
-```
+Bridge service requires additional Twilio credentials in `services/twilio-bridge/.env`.
 
-## Core Integrations
+## Key Patterns and Conventions
 
-### OpenAI Realtime Agent
-- **Primary Agent**: `Personal Assistant` in `src/app/page.tsx:45`
-- **Tools**: Phone calls, web search, supervisor consultation, MCP integration
-- **Voice Model**: `gpt-realtime` with `cedar` voice
-- **Transport**: WebRTC for browser-based voice interaction
+### API Routes
+- All API routes use Next.js App Router (`src/app/api/`)
+- Standard error response: `{ error: string, details?: any }`
+- Rate limiting implemented in `src/lib/rateLimit.ts`
 
-### Tool System
-- **Phone Calls**: `makePhoneCall`, `checkCallStatus` - Routes through Twilio Bridge
-- **Web Search**: `webSearch` - Integrates with Tavily API for business search
-- **Supervisor**: `getNextResponseFromSupervisor` - Advanced planning and analysis
-- **MCP Integration**: `hostedMcpTool` for `deepwiki` knowledge access
+### Component Structure
+- UI components in `src/app/components/`
+- Shared UI primitives in `src/app/components/ui/`
+- React contexts for event and transcript management
 
-### Phone Call Flow
-1. User requests call via voice → `makePhoneCall` tool
-2. Next.js API calls Bridge `/start-call` endpoint
-3. Bridge initiates Twilio call with context injection
-4. OpenAI Realtime API handles conversation via WebSocket
-5. Bridge sends transcript back to Next.js via webhook
-6. Call results stored in registry for status tracking
+### WebRTC Audio Handling
+- Client uses `wavtools` library for audio processing
+- 24kHz PCM16 audio format for OpenAI compatibility
+- Automatic voice activity detection (VAD) in OpenAI config
 
-## Technical Patterns
+### Search Integration
+- Tavily API for web search (when configured)
+- Results injected as tool responses in conversation
+- Handles business lookups with phone numbers
 
-### Context Management
-- **Call Context Builder**: `src/lib/calls/contextBuilder.ts` - Builds dynamic instructions and greetings
-- **Call Registry**: `src/lib/calls/registry.ts` - Singleton pattern for call state management
-- **Event Context**: `src/app/contexts/EventContext.tsx` - Global event logging system
-- **Transcript Context**: `src/app/contexts/TranscriptContext.tsx` - Conversation history management
+## Testing Approach
 
-### API Route Structure
-- `/api/calls/start` - Initiates outbound phone calls
-- `/api/calls/[id]` - Get call status and details
-- `/api/calls/[id]/cancel` - Cancel active calls
-- `/api/calls/[id]/webhook` - Receive bridge service callbacks
-- `/api/search` - Web search proxy endpoint
-- `/api/responses` - OpenAI responses API proxy for supervisor
+No automated tests currently exist. Manual testing workflow:
+1. Start both services (Next.js and bridge)
+2. Configure ngrok tunnel for bridge
+3. Test WebRTC voice in browser
+4. Test outbound calls with valid phone numbers
+5. Verify webhook callbacks and transcript updates
 
-### Security & Authentication
-- **Bridge Authentication**: Shared secret via `X-Bridge-Secret` header
-- **Rate Limiting**: `src/lib/rateLimit.ts` - API protection
-- **Environment Isolation**: Separate configs for main app vs bridge service
+## Common Issues and Solutions
 
-## Development Notes
+### "Unauthorized" errors
+- Verify `BRIDGE_SECRET` matches between services
+- Check `X-Bridge-Secret` header in requests
 
-### TypeScript Configuration
-- **Target**: ES2017 with Next.js plugin
-- **Path Mapping**: `@/*` → `./src/*`
-- **Strict Mode**: Enabled with incremental builds
-- **Excludes**: `node_modules`, `reference-implementation`
+### No audio in calls
+- Ensure ngrok domain in bridge `.env` (without https://)
+- Verify Twilio phone number has voice capability
+- Check WebSocket connection in bridge logs
 
-### Testing Approach
-- Test files: `src/lib/calls/registry.test.ts`
-- No specific test runner configured in main package.json
-- Manual testing via voice interface and phone calls
+### TypeScript errors
+- Run `npm run build-check` to identify type issues
+- Common issue: Missing types for OpenAI Realtime API (uses any types)
 
-### Dependencies of Note
-- `@openai/agents` - Realtime agent framework
-- `wavtools` - Audio processing for WebRTC
-- `uuid` - Call ID generation
-- `zod` - Runtime type validation for tool parameters
-- Bridge service uses Fastify with WebSocket support
+### Call failures
+- Phone numbers must be E.164 format (+1234567890)
+- Trial Twilio accounts require verified numbers
+- Check bridge service logs for OpenAI session errors
 
-### Known Limitations
-- **Bridge Deployment**: Cannot deploy to Vercel (needs WebSocket support)
-- **Development Dependencies**: Requires ngrok for local Twilio webhooks
-- **Phone Number Requirements**: Trial accounts need verified numbers
-- **Environment Synchronization**: Bridge secret must match between services
+## Dependencies to Note
 
-## Production Considerations
+- `@openai/agents`: OpenAI's official Realtime API client
+- `wavtools`: Audio processing for WebRTC
+- `class-variance-authority`: UI component variants
+- `zod`: Runtime type validation (not extensively used yet)
 
-### Bridge Service Deployment
-Deploy bridge to platforms supporting WebSockets:
-- Railway, Render, Fly.io, AWS EC2/ECS
-- Never deploy to Vercel (WebSocket limitation)
-- Use HTTPS/WSS in production
-- Configure proper domain (not ngrok)
+## Deployment Considerations
 
-### Security Checklist
-- Rotate `BRIDGE_SECRET` regularly
-- Secure OpenAI API keys
-- Implement phone number allowlists
-- Add comprehensive error tracking
-- Configure rate limiting for production load
+- Next.js app: Deploy to Vercel normally
+- Bridge service: MUST deploy elsewhere (Railway, Render, Fly.io)
+- Bridge requires WebSocket support and persistent connections
+- Production needs proper SSL certificates (not ngrok)
