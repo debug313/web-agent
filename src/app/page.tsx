@@ -120,6 +120,7 @@ function HomeContent() {
   const [events, setEvents] = useState<TransportEvent[]>([]);
   const [history, setHistory] = useState<RealtimeItem[]>([]);
   const [mcpTools, setMcpTools] = useState<string[]>([]);
+  const [userText, setUserText] = useState<string>('');
 
   useEffect(() => {
     session.current = new RealtimeSession(agent, {
@@ -241,6 +242,19 @@ function HomeContent() {
     }
   }
 
+  const handleSendText = () => {
+    if (!userText.trim() || !isConnected || !session.current) return;
+
+    // Send text message using the existing sendMessage method
+    session.current.sendMessage(userText.trim());
+
+    // Clear the input
+    setUserText('');
+
+    // Log the event
+    logClientEvent({ type: 'text_message_sent', text: userText.trim() });
+  };
+
   return (
     <div className="relative">
       <App
@@ -252,6 +266,9 @@ function HomeContent() {
         outputGuardrailResult={outputGuardrailResult}
         events={events}
         mcpTools={mcpTools}
+        userText={userText}
+        setUserText={setUserText}
+        onSendText={handleSendText}
       />
       <div className="fixed bottom-4 right-4 z-50">
         <CameraCapture

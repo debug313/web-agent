@@ -19,6 +19,9 @@ export type AppProps = {
   outputGuardrailResult?: OutputGuardrailTripwireTriggered<any> | null;
   events: TransportEvent[];
   mcpTools?: string[];
+  userText?: string;
+  setUserText?: (text: string) => void;
+  onSendText?: () => void;
 };
 
 export function App({
@@ -31,6 +34,9 @@ export function App({
   outputGuardrailResult,
   events,
   mcpTools = [],
+  userText = '',
+  setUserText,
+  onSendText,
 }: AppProps) {
   const [mounted, setMounted] = useState(false);
   const [showDebug, setShowDebug] = useState(false);
@@ -113,6 +119,33 @@ export function App({
                     </div>
                   </div>
                 </div>
+              </div>
+            )}
+
+            {/* Text Input */}
+            {isConnected && (
+              <div className="mt-6 flex gap-2">
+                <input
+                  type="text"
+                  value={userText}
+                  onChange={(e) => setUserText?.(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && onSendText) {
+                      onSendText();
+                    }
+                  }}
+                  placeholder="Type a message..."
+                  className="flex-1 px-4 py-2 bg-[#2f2f2f] border border-[#404040] rounded-lg text-[#ececec] placeholder-[#a0a0a0] focus:outline-none focus:border-[#606060]"
+                  disabled={!isConnected}
+                />
+                <Button
+                  onClick={onSendText}
+                  disabled={!isConnected || !userText.trim()}
+                  variant="primary"
+                  className="px-6 text-sm text-[#ececec]"
+                >
+                  Send
+                </Button>
               </div>
             )}
           </div>
