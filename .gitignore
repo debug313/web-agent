@@ -1,6 +1,9 @@
 # Reference implementations - external repos not part of this project
 reference-implementation/
 
+# Local Claude instructions (work environment specific)
+CLAUDE.local.md
+
 # Dependencies
 node_modules/
 npm-debug.log*

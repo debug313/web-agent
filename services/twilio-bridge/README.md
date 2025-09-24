@@ -199,8 +199,12 @@ Handles real-time audio streaming. Used internally by Twilio.
 ## Production Deployment
 
 ### DO NOT deploy to Vercel
-This service requires WebSocket support and persistent connections. Deploy to:
-- Railway
+This service requires WebSocket support and persistent connections.
+
+### Currently deployed on Railway
+Railway provides excellent WebSocket support for the bridge service.
+
+Alternative platforms:
 - Render
 - Fly.io
 - AWS EC2/ECS

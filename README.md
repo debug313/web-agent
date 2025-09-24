@@ -97,6 +97,13 @@ ngrok http 6060
 
 Update `TWILIO_BRIDGE_URL` with your ngrok domain.
 
+## Deployment
+
+- **Main App**: Deployed on Vercel
+- **Twilio Bridge**: Deployed on Railway (WebSocket support required)
+
+See `CLAUDE.md` for deployment management commands.
+
 ## License
 
 MIT
