@@ -159,8 +159,8 @@ export const makePhoneCall = tool({
         conversationHistory: conversationHistory,  // Now guaranteed to be non-empty
         callerName: params.callerName,
         additionalNotes: params.additionalNotes,
-        // Default to professional persona
-        persona: { style: 'professional', voice: 'alloy' }
+        // Default to professional persona with marin voice
+        persona: { style: 'professional', voice: 'marin' }
       };
 
       // Make the API call to start the phone call
