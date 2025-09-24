@@ -1,6 +1,7 @@
 'use server';
 
 export async function getToken() {
+  // Critical: OPENAI_API_KEY must be set in Vercel environment variables
   const apiKey = process.env.OPENAI_API_KEY;
   if (!apiKey) {
     throw new Error('Missing OPENAI_API_KEY environment variable.');

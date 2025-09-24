@@ -25,7 +25,8 @@
       "Bash(/bashes)",
       "WebSearch",
       "WebFetch(domain:platform.openai.com)",
-      "Bash(git rm:*)"
+      "Bash(git rm:*)",
+      "Bash(vercel env ls:*)"
     ]
   },
   "outputStyle": "Explanatory"
