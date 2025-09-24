@@ -126,7 +126,7 @@ function WebSocketContent() {
       config: {
         audio: {
           output: {
-            voice: 'cedar',
+            voice: 'marin',
           },
         },
       },

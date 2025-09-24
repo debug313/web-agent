@@ -131,7 +131,7 @@ function HomeContent() {
       config: {
         audio: {
           output: {
-            voice: 'cedar',
+            voice: 'marin',
           },
         },
       },
