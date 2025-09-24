@@ -25,6 +25,13 @@ npm run build            # Production build
 npm run start            # Start production server
 ```
 
+### Deployment Management (CLI)
+```bash
+# Uses tokens from .env.local if present:
+vercel deploy --prod --token $VERCEL_TOKEN    # Deploy to Vercel
+railway status                                 # Check Railway service (uses RAILWAY_TOKEN env)
+```
+
 ## Architecture Overview
 
 This is an AI voice agent system with two main components:
