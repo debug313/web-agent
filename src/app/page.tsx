@@ -18,6 +18,7 @@ import { getToken } from './server/token.action';
 import { App } from '@/app/components/App';
 import { hostedMcpTool } from '@openai/agents';
 import { CameraCapture } from '@/app/components/CameraCapture';
+import { UsageLimitModal } from '@/app/components/UsageLimitModal';
 import { TranscriptProvider } from '@/app/contexts/TranscriptContext';
 import { EventProvider } from '@/app/contexts/EventContext';
 import { useEvent } from '@/app/contexts/EventContext';
@@ -122,6 +123,65 @@ function HomeContent() {
   const [mcpTools, setMcpTools] = useState<string[]>([]);
   const [userText, setUserText] = useState<string>('');
 
+  // Usage tracking state
+  const [usageSeconds, setUsageSeconds] = useState<number>(0);
+  const [sessionStartTime, setSessionStartTime] = useState<number | null>(null);
+  const [showLimitModal, setShowLimitModal] = useState(false);
+  const timerRef = useRef<NodeJS.Timeout | null>(null);
+  const USAGE_LIMIT = 30; // 30 seconds for MVP testing (will be 1 hour in production)
+
+  // Load usage from localStorage on mount
+  useEffect(() => {
+    const storedUsage = localStorage.getItem('total_seconds_used');
+    if (storedUsage) {
+      setUsageSeconds(parseInt(storedUsage, 10));
+    }
+  }, []);
+
+  // Timer to track usage while connected
+  useEffect(() => {
+    if (isConnected && sessionStartTime) {
+      timerRef.current = setInterval(() => {
+        const currentSessionTime = Math.floor((Date.now() - sessionStartTime) / 1000);
+        const totalUsage = usageSeconds + currentSessionTime;
+
+        // Check if limit reached while connected
+        if (totalUsage >= USAGE_LIMIT) {
+          // Disconnect and show modal
+          session.current?.close();
+          setIsConnected(false);
+          setShowLimitModal(true);
+
+          // Save the limit as usage
+          localStorage.setItem('total_seconds_used', USAGE_LIMIT.toString());
+          setUsageSeconds(USAGE_LIMIT);
+
+          // Clear timer
+          if (timerRef.current) {
+            clearInterval(timerRef.current);
+            timerRef.current = null;
+          }
+          setSessionStartTime(null);
+
+          logClientEvent({ type: 'usage_limit_reached', totalSeconds: USAGE_LIMIT });
+        }
+      }, 1000); // Check every second
+    } else {
+      // Clear timer when disconnected
+      if (timerRef.current) {
+        clearInterval(timerRef.current);
+        timerRef.current = null;
+      }
+    }
+
+    return () => {
+      if (timerRef.current) {
+        clearInterval(timerRef.current);
+        timerRef.current = null;
+      }
+    };
+  }, [isConnected, sessionStartTime, usageSeconds]);
+
   useEffect(() => {
     session.current = new RealtimeSession(agent, {
       model: 'gpt-realtime',
@@ -207,11 +267,43 @@ function HomeContent() {
 
   async function connect() {
     if (isConnected) {
+      // Disconnecting - save usage
+      if (sessionStartTime) {
+        const sessionDuration = Math.floor((Date.now() - sessionStartTime) / 1000);
+        const newTotalUsage = Math.min(usageSeconds + sessionDuration, USAGE_LIMIT);
+        localStorage.setItem('total_seconds_used', newTotalUsage.toString());
+        setUsageSeconds(newTotalUsage);
+        setSessionStartTime(null);
+
+        logClientEvent({
+          type: 'session_ended',
+          sessionDuration,
+          totalUsage: newTotalUsage
+        });
+      }
+
       await session.current?.close();
       setIsConnected(false);
       logClientEvent({ type: 'disconnected' });
     } else {
-      logClientEvent({ type: 'connection_attempt' });
+      // Check usage limit before connecting
+      const currentUsage = parseInt(localStorage.getItem('total_seconds_used') || '0', 10);
+
+      if (currentUsage >= USAGE_LIMIT) {
+        setShowLimitModal(true);
+        logClientEvent({
+          type: 'connection_blocked_limit',
+          currentUsage,
+          limit: USAGE_LIMIT
+        });
+        return;
+      }
+
+      logClientEvent({
+        type: 'connection_attempt',
+        currentUsage,
+        remainingSeconds: USAGE_LIMIT - currentUsage
+      });
 
       const token = await getToken();
       try {
@@ -219,7 +311,12 @@ function HomeContent() {
           apiKey: token,
         });
         setIsConnected(true);
-        logServerEvent({ type: 'connection_success' });
+        setSessionStartTime(Date.now());
+        setUsageSeconds(currentUsage);
+        logServerEvent({
+          type: 'connection_success',
+          remainingSeconds: USAGE_LIMIT - currentUsage
+        });
       } catch (error) {
         console.error('Error connecting to session', error);
         logServerEvent({
@@ -278,6 +375,25 @@ function HomeContent() {
             session.current.addImage(dataUrl, { triggerResponse: false });
           }}
         />
+      </div>
+
+      {/* Usage Limit Modal */}
+      <UsageLimitModal
+        isOpen={showLimitModal}
+        onClose={() => setShowLimitModal(false)}
+        remainingSeconds={USAGE_LIMIT - usageSeconds}
+      />
+
+      {/* Usage Display (for testing) */}
+      <div className="fixed bottom-4 left-4 z-40 bg-[#2f2f2f] border border-[#404040] rounded-lg p-2">
+        <p className="text-xs text-[#a0a0a0]">
+          Usage: {usageSeconds}/{USAGE_LIMIT}s
+          {isConnected && sessionStartTime && (
+            <span className="text-[#ececec] ml-2">
+              (Session: {Math.floor((Date.now() - sessionStartTime) / 1000)}s)
+            </span>
+          )}
+        </p>
       </div>
     </div>
   );
