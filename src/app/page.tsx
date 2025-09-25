@@ -23,6 +23,8 @@ import { TranscriptProvider } from '@/app/contexts/TranscriptContext';
 import { EventProvider } from '@/app/contexts/EventContext';
 import { useEvent } from '@/app/contexts/EventContext';
 import { useHandleSessionHistory } from '@/app/hooks/useHandleSessionHistory';
+import { supabase, type UserUsage } from '@/lib/supabase';
+import type { User } from '@supabase/supabase-js';
 import {
   getNextResponseFromSupervisor,
   makePhoneCall,
@@ -131,34 +133,124 @@ function HomeContent() {
   const timerRef = useRef<NodeJS.Timeout | null>(null);
   const USAGE_LIMIT = 30; // 30 seconds for MVP testing (will be 1 hour in production)
 
-  // Load usage from localStorage on mount
+  // Auth state
+  const [user, setUser] = useState<User | null>(null);
+  const [userUsage, setUserUsage] = useState<UserUsage | null>(null);
+  const [isLoadingAuth, setIsLoadingAuth] = useState(true);
+
+  // Check auth state and load usage on mount
   useEffect(() => {
-    const storedUsage = localStorage.getItem('total_seconds_used');
-    if (storedUsage) {
-      setUsageSeconds(parseInt(storedUsage, 10));
-    }
+    const checkAuthAndLoadUsage = async () => {
+      setIsLoadingAuth(true);
+
+      // Check if user is authenticated
+      const { data: { user } } = await supabase.auth.getUser();
+
+      if (user) {
+        setUser(user);
+
+        // Check if user has a usage record
+        let { data: usage, error } = await supabase
+          .from('user_usage')
+          .select('*')
+          .eq('user_id', user.id)
+          .single();
+
+        if (error && error.code === 'PGRST116') {
+          // No record exists, create one
+          const localUsage = parseInt(localStorage.getItem('total_seconds_used') || '0', 10);
+
+          const { data: newUsage, error: createError } = await supabase
+            .from('user_usage')
+            .insert({
+              user_id: user.id,
+              email: user.email || '',
+              free_seconds_used: localUsage, // Transfer localStorage usage
+              total_seconds_granted: 60, // 60 seconds for authenticated users
+            })
+            .select()
+            .single();
+
+          if (!createError && newUsage) {
+            setUserUsage(newUsage as UserUsage);
+            setUsageSeconds(newUsage.free_seconds_used);
+            // Clear localStorage after transfer
+            localStorage.removeItem('total_seconds_used');
+          }
+        } else if (usage) {
+          setUserUsage(usage as UserUsage);
+          setUsageSeconds(usage.free_seconds_used);
+        }
+      } else {
+        // Not authenticated, use localStorage
+        const storedUsage = localStorage.getItem('total_seconds_used');
+        if (storedUsage) {
+          setUsageSeconds(parseInt(storedUsage, 10));
+        }
+      }
+
+      setIsLoadingAuth(false);
+    };
+
+    checkAuthAndLoadUsage();
+
+    // Listen for auth state changes
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(
+      async (event, session) => {
+        if (event === 'SIGNED_IN' && session?.user) {
+          // User just signed in, reload the page to update state
+          window.location.reload();
+        } else if (event === 'SIGNED_OUT') {
+          setUser(null);
+          setUserUsage(null);
+          // Reset to localStorage
+          const storedUsage = localStorage.getItem('total_seconds_used') || '0';
+          setUsageSeconds(parseInt(storedUsage, 10));
+        }
+      }
+    );
+
+    return () => {
+      subscription.unsubscribe();
+    };
   }, []);
 
   // Timer to track usage while connected
   useEffect(() => {
     if (isConnected && sessionStartTime) {
-      timerRef.current = setInterval(() => {
+      timerRef.current = setInterval(async () => {
         const currentSessionTime = Math.floor((Date.now() - sessionStartTime) / 1000);
         const totalUsage = usageSeconds + currentSessionTime;
+
+        // Determine the limit based on auth state
+        const limit = user && userUsage ? userUsage.total_seconds_granted : USAGE_LIMIT;
 
         // Update display state every second
         setCurrentSessionSeconds(currentSessionTime);
 
         // Check if limit reached while connected
-        if (totalUsage >= USAGE_LIMIT) {
+        if (totalUsage >= limit) {
           // Disconnect and show modal
           session.current?.close();
           setIsConnected(false);
           setShowLimitModal(true);
 
-          // Save the limit as usage
-          localStorage.setItem('total_seconds_used', USAGE_LIMIT.toString());
-          setUsageSeconds(USAGE_LIMIT);
+          // Save the usage
+          if (user && userUsage) {
+            // Update Supabase for authenticated users
+            await supabase
+              .from('user_usage')
+              .update({
+                free_seconds_used: limit,
+                updated_at: new Date().toISOString()
+              })
+              .eq('user_id', user.id);
+          } else {
+            // Save to localStorage for anonymous users
+            localStorage.setItem('total_seconds_used', limit.toString());
+          }
+
+          setUsageSeconds(limit);
           setCurrentSessionSeconds(0);
 
           // Clear timer
@@ -168,7 +260,11 @@ function HomeContent() {
           }
           setSessionStartTime(null);
 
-          logClientEvent({ type: 'usage_limit_reached', totalSeconds: USAGE_LIMIT });
+          logClientEvent({
+            type: 'usage_limit_reached',
+            totalSeconds: limit,
+            isAuthenticated: !!user
+          });
         }
       }, 1000); // Check every second
     } else {
@@ -185,7 +281,7 @@ function HomeContent() {
         timerRef.current = null;
       }
     };
-  }, [isConnected, sessionStartTime, usageSeconds]);
+  }, [isConnected, sessionStartTime, usageSeconds, user, userUsage]);
 
   useEffect(() => {
     session.current = new RealtimeSession(agent, {
@@ -275,8 +371,23 @@ function HomeContent() {
       // Disconnecting - save usage
       if (sessionStartTime) {
         const sessionDuration = Math.floor((Date.now() - sessionStartTime) / 1000);
-        const newTotalUsage = Math.min(usageSeconds + sessionDuration, USAGE_LIMIT);
-        localStorage.setItem('total_seconds_used', newTotalUsage.toString());
+        const limit = user && userUsage ? userUsage.total_seconds_granted : USAGE_LIMIT;
+        const newTotalUsage = Math.min(usageSeconds + sessionDuration, limit);
+
+        if (user && userUsage) {
+          // Update Supabase for authenticated users
+          await supabase
+            .from('user_usage')
+            .update({
+              free_seconds_used: newTotalUsage,
+              updated_at: new Date().toISOString()
+            })
+            .eq('user_id', user.id);
+        } else {
+          // Update localStorage for anonymous users
+          localStorage.setItem('total_seconds_used', newTotalUsage.toString());
+        }
+
         setUsageSeconds(newTotalUsage);
         setSessionStartTime(null);
         setCurrentSessionSeconds(0);
@@ -284,7 +395,8 @@ function HomeContent() {
         logClientEvent({
           type: 'session_ended',
           sessionDuration,
-          totalUsage: newTotalUsage
+          totalUsage: newTotalUsage,
+          isAuthenticated: !!user
         });
       }
 
@@ -293,14 +405,25 @@ function HomeContent() {
       logClientEvent({ type: 'disconnected' });
     } else {
       // Check usage limit before connecting
-      const currentUsage = parseInt(localStorage.getItem('total_seconds_used') || '0', 10);
+      let currentUsage = 0;
+      let limit = USAGE_LIMIT;
 
-      if (currentUsage >= USAGE_LIMIT) {
+      if (user && userUsage) {
+        // Authenticated user - use Supabase data
+        currentUsage = userUsage.free_seconds_used;
+        limit = userUsage.total_seconds_granted;
+      } else {
+        // Anonymous user - use localStorage
+        currentUsage = parseInt(localStorage.getItem('total_seconds_used') || '0', 10);
+      }
+
+      if (currentUsage >= limit) {
         setShowLimitModal(true);
         logClientEvent({
           type: 'connection_blocked_limit',
           currentUsage,
-          limit: USAGE_LIMIT
+          limit,
+          isAuthenticated: !!user
         });
         return;
       }
@@ -388,13 +511,27 @@ function HomeContent() {
       <UsageLimitModal
         isOpen={showLimitModal}
         onClose={() => setShowLimitModal(false)}
-        remainingSeconds={USAGE_LIMIT - usageSeconds}
+        remainingSeconds={
+          user && userUsage
+            ? userUsage.total_seconds_granted - usageSeconds
+            : USAGE_LIMIT - usageSeconds
+        }
       />
 
       {/* Usage Display (for testing) */}
       <div className="fixed bottom-4 left-4 z-40 bg-[#2f2f2f] border border-[#404040] rounded-lg p-2">
         <p className="text-xs text-[#a0a0a0]">
-          Usage: {usageSeconds + currentSessionSeconds}/{USAGE_LIMIT}s
+          {user ? (
+            <>
+              <span className="text-green-400 mr-2">●</span>
+              {user.email?.split('@')[0]}:
+            </>
+          ) : (
+            'Anonymous:'
+          )}
+          {' '}
+          {usageSeconds + currentSessionSeconds}/
+          {user && userUsage ? userUsage.total_seconds_granted : USAGE_LIMIT}s
           {isConnected && (
             <span className="text-[#ececec] ml-2">
               (Session: {currentSessionSeconds}s)

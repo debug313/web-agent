@@ -29,5 +29,8 @@
       "Bash(vercel env ls:*)"
     ]
   },
-  "outputStyle": "Explanatory"
+  "outputStyle": "Explanatory",
+  "enabledMcpjsonServers": [
+    "supabase"
+  ]
 }
