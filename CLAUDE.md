@@ -132,7 +132,6 @@ No automated tests currently exist. Manual testing workflow:
 - Check `X-Bridge-Secret` header in requests
 
 ### No audio in calls
-- Ensure ngrok domain in bridge `.env` (without https://)
 - Verify Twilio phone number has voice capability
 - Check WebSocket connection in bridge logs
 
@@ -155,6 +154,6 @@ No automated tests currently exist. Manual testing workflow:
 ## Deployment Considerations
 
 - Next.js app: Deploy to Vercel normally
-- Bridge service: MUST deploy elsewhere (Railway, Render, Fly.io)
+- Bridge service: Deploys to Railway
 - Bridge requires WebSocket support and persistent connections
 - Production needs proper SSL certificates (not ngrok)
