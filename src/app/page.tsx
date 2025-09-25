@@ -125,6 +125,7 @@ function HomeContent() {
 
   // Usage tracking state
   const [usageSeconds, setUsageSeconds] = useState<number>(0);
+  const [currentSessionSeconds, setCurrentSessionSeconds] = useState<number>(0);
   const [sessionStartTime, setSessionStartTime] = useState<number | null>(null);
   const [showLimitModal, setShowLimitModal] = useState(false);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
@@ -145,6 +146,9 @@ function HomeContent() {
         const currentSessionTime = Math.floor((Date.now() - sessionStartTime) / 1000);
         const totalUsage = usageSeconds + currentSessionTime;
 
+        // Update display state every second
+        setCurrentSessionSeconds(currentSessionTime);
+
         // Check if limit reached while connected
         if (totalUsage >= USAGE_LIMIT) {
           // Disconnect and show modal
@@ -155,6 +159,7 @@ function HomeContent() {
           // Save the limit as usage
           localStorage.setItem('total_seconds_used', USAGE_LIMIT.toString());
           setUsageSeconds(USAGE_LIMIT);
+          setCurrentSessionSeconds(0);
 
           // Clear timer
           if (timerRef.current) {
@@ -274,6 +279,7 @@ function HomeContent() {
         localStorage.setItem('total_seconds_used', newTotalUsage.toString());
         setUsageSeconds(newTotalUsage);
         setSessionStartTime(null);
+        setCurrentSessionSeconds(0);
 
         logClientEvent({
           type: 'session_ended',
@@ -313,6 +319,7 @@ function HomeContent() {
         setIsConnected(true);
         setSessionStartTime(Date.now());
         setUsageSeconds(currentUsage);
+        setCurrentSessionSeconds(0);
         logServerEvent({
           type: 'connection_success',
           remainingSeconds: USAGE_LIMIT - currentUsage
@@ -387,10 +394,10 @@ function HomeContent() {
       {/* Usage Display (for testing) */}
       <div className="fixed bottom-4 left-4 z-40 bg-[#2f2f2f] border border-[#404040] rounded-lg p-2">
         <p className="text-xs text-[#a0a0a0]">
-          Usage: {usageSeconds}/{USAGE_LIMIT}s
-          {isConnected && sessionStartTime && (
+          Usage: {usageSeconds + currentSessionSeconds}/{USAGE_LIMIT}s
+          {isConnected && (
             <span className="text-[#ececec] ml-2">
-              (Session: {Math.floor((Date.now() - sessionStartTime) / 1000)}s)
+              (Session: {currentSessionSeconds}s)
             </span>
           )}
         </p>
