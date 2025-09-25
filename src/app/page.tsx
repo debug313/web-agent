@@ -364,6 +364,15 @@ function HomeContent() {
         }
       },
     );
+
+    // Cleanup function to close session on unmount
+    return () => {
+      if (session.current) {
+        console.log('Cleaning up RealtimeSession on unmount');
+        session.current.close();
+        session.current = null;
+      }
+    };
   }, []);
 
   async function connect() {
