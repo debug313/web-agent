@@ -300,6 +300,32 @@ function HomeContent() {
         // Update display state every second
         setCurrentSessionSeconds(currentSessionTime);
 
+        // Save usage every 5 seconds to prevent data loss on refresh
+        if (currentSessionTime > 0 && currentSessionTime % 5 === 0) {
+          // Always save to localStorage for both anonymous and authenticated users
+          localStorage.setItem('total_seconds_used', totalUsage.toString());
+
+          // For authenticated users, also update Supabase
+          if (user && userUsage) {
+            // Fire and forget - don't await to avoid blocking the timer
+            supabase
+              .from('user_usage')
+              .update({
+                free_seconds_used: totalUsage,
+                updated_at: new Date().toISOString()
+              })
+              .eq('user_id', user.id)
+              .then(() => {
+                console.log(`Usage saved to Supabase: ${totalUsage}s at ${currentSessionTime}s`);
+              })
+              .catch((error) => {
+                console.error('Failed to save usage to Supabase:', error);
+              });
+          } else {
+            console.log(`Usage saved to localStorage: ${totalUsage}s at ${currentSessionTime}s`);
+          }
+        }
+
         // Check if limit reached while connected
         if (totalUsage >= limit) {
           // Disconnect and show modal
