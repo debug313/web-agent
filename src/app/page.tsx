@@ -130,7 +130,9 @@ function HomeContent() {
   const [currentSessionSeconds, setCurrentSessionSeconds] = useState<number>(0);
   const [sessionStartTime, setSessionStartTime] = useState<number | null>(null);
   const [showLimitModal, setShowLimitModal] = useState(false);
+  const [wasDisconnectedDueToInactivity, setWasDisconnectedDueToInactivity] = useState(false);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
+  const inactivityTimerRef = useRef<NodeJS.Timeout | null>(null);
   const USAGE_LIMIT = 30; // 30 seconds for MVP testing (will be 1 hour in production)
 
   // Auth state
@@ -322,6 +324,75 @@ function HomeContent() {
     };
   }, [isConnected, sessionStartTime, usageSeconds, user, userUsage]);
 
+  // Handle page visibility changes - disconnect after 30s of being hidden
+  useEffect(() => {
+    const handleVisibilityChange = () => {
+      if (document.hidden && isConnected) {
+        // Page is hidden and we're connected - start inactivity timer
+        console.log('Page hidden, starting 30s inactivity timer');
+
+        inactivityTimerRef.current = setTimeout(() => {
+          // Disconnect after 30 seconds of being hidden
+          if (session.current && isConnected) {
+            console.log('Disconnecting due to 30s of inactivity');
+
+            // Save usage before disconnecting
+            if (sessionStartTime) {
+              const sessionDuration = Math.floor((Date.now() - sessionStartTime) / 1000);
+              const limit = user && userUsage ? userUsage.total_seconds_granted : USAGE_LIMIT;
+              const newTotalUsage = Math.min(usageSeconds + sessionDuration, limit);
+
+              if (user && userUsage) {
+                // Update Supabase for authenticated users
+                supabase
+                  .from('user_usage')
+                  .update({
+                    free_seconds_used: newTotalUsage,
+                    updated_at: new Date().toISOString()
+                  })
+                  .eq('user_id', user.id);
+              } else {
+                // Update localStorage for anonymous users
+                localStorage.setItem('total_seconds_used', newTotalUsage.toString());
+              }
+
+              setUsageSeconds(newTotalUsage);
+            }
+
+            // Disconnect and mark as inactivity disconnect
+            session.current.close();
+            setIsConnected(false);
+            setSessionStartTime(null);
+            setCurrentSessionSeconds(0);
+            setWasDisconnectedDueToInactivity(true);
+
+            logClientEvent({
+              type: 'disconnected_inactivity',
+              reason: 'Page hidden for 30 seconds'
+            });
+          }
+        }, 30000); // 30 seconds
+      } else if (!document.hidden) {
+        // Page is visible again - cancel inactivity timer if running
+        if (inactivityTimerRef.current) {
+          console.log('Page visible again, cancelling inactivity timer');
+          clearTimeout(inactivityTimerRef.current);
+          inactivityTimerRef.current = null;
+        }
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      if (inactivityTimerRef.current) {
+        clearTimeout(inactivityTimerRef.current);
+        inactivityTimerRef.current = null;
+      }
+    };
+  }, [isConnected, sessionStartTime, usageSeconds, user, userUsage]);
+
   useEffect(() => {
     session.current = new RealtimeSession(agent, {
       model: 'gpt-realtime',
@@ -490,6 +561,7 @@ function HomeContent() {
         setIsConnected(true);
         setSessionStartTime(Date.now());
         setUsageSeconds(currentUsage);
+        setWasDisconnectedDueToInactivity(false); // Clear inactivity message on new connection
         setCurrentSessionSeconds(0);
         logServerEvent({
           type: 'connection_success',
@@ -545,6 +617,25 @@ function HomeContent() {
         setUserText={setUserText}
         onSendText={handleSendText}
       />
+
+      {/* Inactivity disconnect message */}
+      {wasDisconnectedDueToInactivity && !isConnected && (
+        <div className="fixed top-4 left-1/2 transform -translate-x-1/2 z-50 bg-yellow-900/90 text-yellow-100 px-6 py-3 rounded-lg shadow-lg border border-yellow-700 max-w-md text-center">
+          <p className="text-sm font-medium">
+            Disconnected after being away for 30 seconds.
+          </p>
+          <p className="text-xs mt-1 opacity-90">
+            Keep the app open and visible to maintain connection.
+          </p>
+          <button
+            onClick={() => setWasDisconnectedDueToInactivity(false)}
+            className="mt-2 text-xs underline hover:no-underline"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
       <div className="fixed bottom-4 right-4 z-50">
         <CameraCapture
           disabled={!isConnected}
