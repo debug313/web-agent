@@ -329,12 +329,12 @@ function HomeContent() {
     const handleVisibilityChange = () => {
       if (document.hidden && isConnected) {
         // Page is hidden and we're connected - start inactivity timer
-        console.log('Page hidden, starting 30s inactivity timer');
+        console.log('Page hidden, starting 20s inactivity timer');
 
         inactivityTimerRef.current = setTimeout(() => {
-          // Disconnect after 30 seconds of being hidden
+          // Disconnect after 20 seconds of being hidden
           if (session.current && isConnected) {
-            console.log('Disconnecting due to 30s of inactivity');
+            console.log('Disconnecting due to 20s of inactivity');
 
             // Save usage before disconnecting
             if (sessionStartTime) {
@@ -368,10 +368,10 @@ function HomeContent() {
 
             logClientEvent({
               type: 'disconnected_inactivity',
-              reason: 'Page hidden for 30 seconds'
+              reason: 'Page hidden for 20 seconds'
             });
           }
-        }, 30000); // 30 seconds
+        }, 20000); // 20 seconds
       } else if (!document.hidden) {
         // Page is visible again - cancel inactivity timer if running
         if (inactivityTimerRef.current) {
@@ -622,7 +622,7 @@ function HomeContent() {
       {wasDisconnectedDueToInactivity && !isConnected && (
         <div className="fixed top-4 left-1/2 transform -translate-x-1/2 z-50 bg-yellow-900/90 text-yellow-100 px-6 py-3 rounded-lg shadow-lg border border-yellow-700 max-w-md text-center">
           <p className="text-sm font-medium">
-            Disconnected after being away for 30 seconds.
+            Disconnected after being away for 20 seconds.
           </p>
           <p className="text-xs mt-1 opacity-90">
             Keep the app open and visible to maintain connection.
