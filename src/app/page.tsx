@@ -178,6 +178,36 @@ function HomeContent() {
             localStorage.removeItem('total_seconds_used');
           }
         } else if (usage) {
+          // Check if there's pending usage to sync from a failed beacon
+          const needsSync = localStorage.getItem('usage_needs_sync');
+          if (needsSync === 'true') {
+            const localUsage = parseInt(localStorage.getItem('total_seconds_used') || '0', 10);
+
+            // If local storage has more usage than database, sync it
+            if (localUsage > usage.free_seconds_used) {
+              console.log('Reconciling usage: local =', localUsage, 'vs db =', usage.free_seconds_used);
+
+              // Update Supabase with the higher value
+              const { error: updateError } = await supabase
+                .from('user_usage')
+                .update({
+                  free_seconds_used: localUsage,
+                  updated_at: new Date().toISOString()
+                })
+                .eq('user_id', user.id);
+
+              if (!updateError) {
+                usage.free_seconds_used = localUsage;
+                console.log('Usage reconciled successfully');
+              } else {
+                console.error('Failed to reconcile usage:', updateError);
+              }
+            }
+
+            // Clear the sync flag regardless of outcome
+            localStorage.removeItem('usage_needs_sync');
+          }
+
           setUserUsage(usage as UserUsage);
           setUsageSeconds(usage.free_seconds_used);
         }
@@ -220,6 +250,42 @@ function HomeContent() {
       subscription.unsubscribe();
     };
   }, []);
+
+  // Save usage when browser is about to close/refresh
+  useEffect(() => {
+    const handleBeforeUnload = () => {
+      if (isConnected && sessionStartTime) {
+        const sessionDuration = Math.floor((Date.now() - sessionStartTime) / 1000);
+        const limit = user && userUsage ? userUsage.total_seconds_granted : USAGE_LIMIT;
+        const newTotalUsage = Math.min(usageSeconds + sessionDuration, limit);
+
+        // Always save to localStorage as a backup
+        localStorage.setItem('total_seconds_used', newTotalUsage.toString());
+
+        if (user && userUsage) {
+          // For authenticated users, also send to server via beacon
+          const payload = JSON.stringify({
+            userId: user.id,
+            usage: newTotalUsage
+          });
+
+          // sendBeacon is designed for this exact use case
+          const beaconSent = navigator.sendBeacon('/api/usage/sync', payload);
+
+          if (beaconSent) {
+            console.log('Usage sync beacon sent successfully');
+          } else {
+            // Beacon failed, mark for reconciliation on next visit
+            localStorage.setItem('usage_needs_sync', 'true');
+            console.warn('Usage sync beacon failed, will reconcile on next visit');
+          }
+        }
+      }
+    };
+
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [isConnected, sessionStartTime, usageSeconds, user, userUsage]);
 
   // Timer to track usage while connected
   useEffect(() => {
