@@ -42,7 +42,7 @@ OPENAI_API_KEY=sk-your-openai-key
 BRIDGE_SECRET=your-strong-secret-here
 
 # Integration
-NEXT_APP_URL=http://localhost:3000
+NEXT_APP_URL=https://your-app.vercel.app
 
 # Development (optional)
 DEBUG=true
@@ -221,14 +221,14 @@ Alternative platforms:
 
 ## Development vs Production
 
-### Development
+Development:
 - Uses ngrok for public URL
 - Logs verbose output
 - No rate limiting
 - Allows any verified number
 
-### Production
-- Uses proper domain with SSL
+Production:
+- Uses proper domain with SSL (Railway deployment)
 - Structured logging (JSON)
 - Rate limiting implemented
 - Phone number allowlist
