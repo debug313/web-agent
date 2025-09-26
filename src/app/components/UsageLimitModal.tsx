@@ -15,6 +15,7 @@ export function UsageLimitModal({ isOpen, onClose, remainingSeconds }: UsageLimi
   const [error, setError] = useState<string | null>(null);
   const [email, setEmail] = useState('');
   const [emailSent, setEmailSent] = useState(false);
+  const [isReturningUser, setIsReturningUser] = useState(false);
 
   if (!isOpen) return null;
 
@@ -28,6 +29,21 @@ export function UsageLimitModal({ isOpen, onClose, remainingSeconds }: UsageLimi
 
     setIsLoading(true);
     setError(null);
+
+    // Check if user already exists in our database
+    try {
+      const { data: existingUser } = await supabase
+        .from('user_usage')
+        .select('email, created_at')
+        .eq('email', email.toLowerCase())
+        .single();
+
+      // Set returning user flag for UI messaging
+      setIsReturningUser(!!existingUser);
+    } catch (err) {
+      // User doesn't exist or error checking - treat as new user
+      setIsReturningUser(false);
+    }
 
     try {
       const { error } = await supabase.auth.signInWithOtp({
@@ -74,9 +90,16 @@ export function UsageLimitModal({ isOpen, onClose, remainingSeconds }: UsageLimi
               You've used your 30-second free trial. Enter your email to get an additional 30 seconds of voice chat time.
             </p>
 
-            {remainingSeconds !== undefined && remainingSeconds > 0 && (
+            {/* Show hint for multi-device usage */}
+            <div className="p-3 bg-blue-900/20 border border-blue-900/30 rounded-lg mb-4">
+              <p className="text-xs text-blue-400">
+                <strong>Tip:</strong> Sign in on each device where you want to use the app
+              </p>
+            </div>
+
+            {remainingSeconds !== undefined && remainingSeconds <= 0 && (
               <p className="text-sm text-[#a0a0a0] mb-4">
-                Time used: {30 - remainingSeconds} seconds
+                You've reached the 30-second limit for anonymous users
               </p>
             )}
 
@@ -115,10 +138,10 @@ export function UsageLimitModal({ isOpen, onClose, remainingSeconds }: UsageLimi
                 </div>
               )}
 
-              {/* Info */}
+              {/* Info - Dynamic based on user status */}
               <div className="p-3 bg-[#1a1a1a] rounded-lg">
                 <p className="text-xs text-[#a0a0a0] text-center">
-                  We'll send you a sign-in link. Click it to get an additional 30 seconds of free voice chat time.
+                  We'll send you a sign-in link. Click it to authenticate this device.
                 </p>
               </div>
 
@@ -135,11 +158,13 @@ export function UsageLimitModal({ isOpen, onClose, remainingSeconds }: UsageLimi
           // Email Sent State
           <>
             <h2 className="text-xl font-semibold text-[#ececec] mb-4">
-              Check Your Email! 📧
+              {isReturningUser ? 'Welcome Back!' : 'Check Your Email!'}
             </h2>
 
             <p className="text-[#a0a0a0] mb-6">
-              We've sent a sign-in link to <strong className="text-[#ececec]">{email}</strong>
+              {isReturningUser
+                ? <>We've sent a sign-in link to <strong className="text-[#ececec]">{email}</strong>. Click it to sign in on this device.</>
+                : <>We've sent a verification link to <strong className="text-[#ececec]">{email}</strong></>}
             </p>
 
             <div className="space-y-4">
@@ -147,7 +172,9 @@ export function UsageLimitModal({ isOpen, onClose, remainingSeconds }: UsageLimi
                 <ol className="text-sm text-[#a0a0a0] space-y-2">
                   <li>1. Check your inbox (and spam folder)</li>
                   <li>2. Click the sign-in link</li>
-                  <li>3. Return here for 30 more seconds of voice chat</li>
+                  <li>3. {isReturningUser
+                    ? 'You\'ll be signed in on the device where you click the link'
+                    : 'Return here for 30 more seconds of voice chat'}</li>
                 </ol>
               </div>
 
@@ -155,11 +182,22 @@ export function UsageLimitModal({ isOpen, onClose, remainingSeconds }: UsageLimi
                 The link will expire in 1 hour
               </div>
 
+              {/* Additional help for returning users */}
+              {isReturningUser && (
+                <div className="p-3 bg-green-900/20 border border-green-900/30 rounded-lg">
+                  <p className="text-xs text-green-400">
+                    <strong>Already signed in elsewhere?</strong> After clicking the link on any device,
+                    re-enter your email here to refresh your status.
+                  </p>
+                </div>
+              )}
+
               <Button
                 onClick={() => {
                   setEmailSent(false);
                   setEmail('');
                   setError(null);
+                  setIsReturningUser(false);
                 }}
                 variant="outline"
                 className="w-full text-[#ececec]"
