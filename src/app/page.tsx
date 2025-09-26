@@ -21,6 +21,7 @@ import { CameraCapture } from '@/app/components/CameraCapture';
 import { UsageLimitModal } from '@/app/components/UsageLimitModal';
 import { TranscriptProvider } from '@/app/contexts/TranscriptContext';
 import { EventProvider } from '@/app/contexts/EventContext';
+import { USAGE_CONFIG } from '@/lib/config';
 import { useEvent } from '@/app/contexts/EventContext';
 import { useHandleSessionHistory } from '@/app/hooks/useHandleSessionHistory';
 import { supabase, type UserUsage } from '@/lib/supabase';
@@ -133,7 +134,7 @@ function HomeContent() {
   const [wasDisconnectedDueToInactivity, setWasDisconnectedDueToInactivity] = useState(false);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
   const inactivityTimerRef = useRef<NodeJS.Timeout | null>(null);
-  const USAGE_LIMIT = 30; // 30 seconds for MVP testing (will be 1 hour in production)
+  const USAGE_LIMIT = USAGE_CONFIG.ANONYMOUS_LIMIT; // Configurable via environment
 
   // Auth state
   const [user, setUser] = useState<User | null>(null);
@@ -168,7 +169,7 @@ function HomeContent() {
               user_id: user.id,
               email: user.email || '',
               seconds_used: localUsage, // Transfer localStorage usage
-              total_seconds_granted: 60, // 60 seconds for authenticated users
+              total_seconds_granted: USAGE_CONFIG.TOTAL_FREE_SECONDS, // Configurable total for authenticated users
             })
             .select()
             .single();

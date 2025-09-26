@@ -31,6 +31,8 @@ export interface UserUsage {
   email: string;
   seconds_used: number;
   total_seconds_granted: number;
+  subscription_status: 'free' | 'active' | 'cancelled';
+  stripe_customer_id: string | null;
   created_at: string;
   updated_at: string;
 }
