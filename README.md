@@ -69,15 +69,16 @@ cp .env.example .env  # Configure Twilio credentials
 npm start
 ```
 
-See `services/twilio-bridge/README.md` for detailed setup.
+The bridge service is deployed on Railway. See `services/twilio-bridge/README.md` for configuration details.
 
-### 4. Run the App
+### 4. Deploy to Production
 
-```bash
-npm run dev
-```
+The app is deployed automatically:
+- Push changes to GitHub main branch
+- Vercel automatically builds and deploys the Next.js app
+- Railway automatically deploys the bridge service
 
-Your app will be available at your Vercel URL. Click "Connect" to start talking.
+Your app is available at https://web-agent-one.vercel.app/. Click "Connect" to start talking.
 
 ## Usage
 
@@ -99,22 +100,16 @@ Your app will be available at your Vercel URL. Click "Connect" to start talking.
 - `src/contexts/` - React contexts for events and transcripts
 - `services/twilio-bridge/` - Separate Node.js service for Twilio
 
-## Development
+## Development Workflow
 
-Both the Next.js app and Twilio bridge must run simultaneously:
+All development happens through GitHub commits and automated deployments:
 
-```bash
-# Terminal 1: Main app
-npm run dev
+1. **Make changes locally** - Edit files in your code editor
+2. **Commit to GitHub** - Push changes to main branch
+3. **Automatic deployment** - Vercel and Railway deploy within minutes
+4. **Test in production** - Access the live app at https://web-agent-one.vercel.app/
 
-# Terminal 2: Bridge service
-cd services/twilio-bridge && npm run dev
-
-# Terminal 3: Public tunnel (ngrok)
-ngrok http 6060
-```
-
-Update `TWILIO_BRIDGE_URL` with your ngrok domain.
+No local development servers or build commands needed.
 
 ## Deployment
 

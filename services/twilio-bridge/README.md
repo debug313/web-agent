@@ -31,9 +31,9 @@ TWILIO_ACCOUNT_SID=your_account_sid
 TWILIO_AUTH_TOKEN=your_auth_token
 PHONE_NUMBER_FROM=+1234567890
 
-# Domain Configuration
-DOMAIN=your-domain.ngrok.app
-PORT=6060
+# Domain Configuration (Railway provides this)
+DOMAIN=your-railway-domain.up.railway.app
+# PORT is automatically set by Railway, no need to configure
 
 # OpenAI Configuration
 OPENAI_API_KEY=sk-your-openai-key
@@ -57,32 +57,28 @@ DEBUG=true
 - `BRIDGE_SECRET` - Shared secret with Next.js app
 - `NEXT_APP_URL` - URL of your Next.js application
 
-**Optional variables:**
-- `PORT` - Server port (default: 6060)
+**Railway-managed variables:**
+- `PORT` - Automatically set by Railway, do not override
 - `DEBUG` - Enable verbose logging (default: false)
 
-### 3. Set Up ngrok (for local development)
+### 3. Railway Deployment Configuration
 
-```bash
-# Install ngrok if you haven't already
-# Download from https://ngrok.com/download
+The bridge service is deployed on Railway:
 
-# Start ngrok on port 6060
-ngrok http 6060
+1. Railway automatically provides the PORT environment variable
+2. Configure your Railway domain in the service settings
+3. Set the DOMAIN environment variable to your Railway URL (without https://)
+4. All other environment variables should be configured in Railway's dashboard
 
-# Copy the forwarding domain (e.g., abc123.ngrok.app)
-# Set this as DOMAIN in your .env file (without https://)
-```
+### 4. Deployment
 
-### 4. Run the Service
+The service is automatically deployed via Railway:
 
-```bash
-# Production mode
-npm start
+1. **Push to GitHub** - Commit changes to the repository
+2. **Railway auto-deploys** - Railway detects changes and redeploys
+3. **Verify deployment** - Check Railway dashboard for deployment status
 
-# Development mode with auto-reload
-npm run dev
-```
+The service runs `npm start` automatically in production.
 
 ## How It Works
 
@@ -219,20 +215,16 @@ Alternative platforms:
 - [ ] Add health checks
 - [ ] Set up error alerting
 
-## Development vs Production
+## Production Environment
 
-Development:
-- Uses ngrok for public URL
-- Logs verbose output
-- No rate limiting
-- Allows any verified number
-
-Production:
-- Uses proper domain with SSL (Railway deployment)
-- Structured logging (JSON)
+The bridge service runs in production on Railway with:
+- Automatic SSL/TLS termination
+- WebSocket support for real-time audio
+- Environment variables managed through Railway dashboard
+- Automatic restarts on failure
+- Structured logging (JSON format)
 - Rate limiting implemented
-- Phone number allowlist
-- Error tracking (Sentry, etc.)
+- Secure authentication via BRIDGE_SECRET
 
 ## License
 

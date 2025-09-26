@@ -5,39 +5,34 @@ Last verified: 2025-09-25
 
 ## Core Commands
 
-### Development
+### Type Checking and Linting
 ```bash
-# Main Next.js app (Terminal 1)
-npm run dev              # Start with Turbopack (fast refresh)
+# These commands are for reference only - run via GitHub Actions
 npm run build-check      # TypeScript type checking (tsc --noEmit)
 npm run lint             # Next.js linting
-
-# Twilio Bridge Service (Terminal 2) - Required for phone calls
-cd services/twilio-bridge
-npm run dev              # Start bridge with nodemon
-
-# Public Tunnel (Terminal 3) - Required for Twilio callbacks
-ngrok http 6060          # Creates public URL for bridge
 ```
 
 ### Production Build
 ```bash
+# Automatically handled by Vercel deployment
 npm run build            # Production build
 npm run start            # Start production server
 ```
 
-### Deployment Management (CLI)
-```bash
-# Uses tokens from .env.local if present:
-vercel deploy --prod --token $VERCEL_TOKEN    # Deploy to Vercel
-railway status                                 # Check Railway service (uses RAILWAY_TOKEN env)
-```
+### Deployment Workflow
+
+All deployments happen automatically through GitHub:
+1. **Push to main branch** - Triggers automatic deployments
+2. **Vercel** - Automatically builds and deploys Next.js app
+3. **Railway** - Automatically deploys bridge service updates
+
+No local builds or manual deployments required.
 
 ## Architecture Overview
 
 This is an AI voice agent system with two main components:
 
-1. Next.js Application (Port 3000)
+1. **Next.js Application** (Deployed on Vercel)
    - WebRTC voice chat using OpenAI Agents SDK (@openai/agents)
    - RealtimeAgent and RealtimeSession for voice interactions
    - Supabase authentication with magic link sign-in
@@ -48,29 +43,17 @@ This is an AI voice agent system with two main components:
    - API routes for call management and search
    - Client-side audio handling with wavtools
 
-2. Twilio Bridge Service (Port 6060)
+2. **Twilio Bridge Service** (Deployed on Railway)
    - Separate Fastify Node.js service (NOT deployed to Vercel)
    - Bridges Twilio phone calls to OpenAI Realtime API
    - WebSocket-based audio streaming
    - Context injection at session start
    - Webhook callbacks to Next.js for status updates
 
-### Communication Flow
-```
-User Browser <-> Next.js App <-> Twilio Bridge <-> Phone Network
-     |               |               |
-     v               v               v
-WebRTC Audio   OpenAI Agents SDK  OpenAI Realtime API
-     |               |               |
-     v               v               v
-RealtimeSession  MCP Tools       WebSocket Audio
-     |               |               |
-     v               v               v
-  Usage Tracking  Supervisor Tool  Context Injection
-     |               |
-     v               v
-Supabase Auth    Tavily Search
-```
+## CRITICAL CONSTRAINT - PLAIN ASCII ONLY
+- ALL communications, code, comments, and documentation must use plain ASCII characters only.
+- No emojis, no special Unicode characters, no smart quotes.
+- This applies to all files, commits, and code.
 
 ## Critical Implementation Details
 
@@ -161,7 +144,7 @@ Bridge service requires additional Twilio credentials in `services/twilio-bridge
 - Session cleanup on component unmount to prevent memory leaks
 
 ### Search Integration
-- Tavily API for web search (when configured)
+- Tavily API for web search
 - Results injected as tool responses in conversation
 - Handles business lookups with phone numbers
 - MCP deepwiki tool for knowledge queries

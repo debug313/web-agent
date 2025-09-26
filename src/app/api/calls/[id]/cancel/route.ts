@@ -109,8 +109,16 @@ export async function POST(
     });
 
     // 6. Call the bridge to cancel in Twilio
-    const BRIDGE_URL = process.env.TWILIO_BRIDGE_URL || 'http://localhost:6060';
+    const BRIDGE_URL = process.env.TWILIO_BRIDGE_URL;
     const BRIDGE_SECRET = process.env.BRIDGE_SECRET;
+
+    if (!BRIDGE_URL) {
+      console.error('TWILIO_BRIDGE_URL not configured');
+      return NextResponse.json(
+        { error: 'Server configuration error' },
+        { status: 500 }
+      );
+    }
 
     if (!BRIDGE_SECRET) {
       console.error('BRIDGE_SECRET not configured');

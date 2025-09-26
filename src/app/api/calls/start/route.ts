@@ -105,8 +105,20 @@ export async function POST(req: NextRequest) {
     const callId = callRegistry.create(parsed.data);
 
     // 4. Send to bridge WITH AUTH
-    const BRIDGE_URL = process.env.TWILIO_BRIDGE_URL || 'http://localhost:6060';
+    const BRIDGE_URL = process.env.TWILIO_BRIDGE_URL;
     const BRIDGE_SECRET = process.env.BRIDGE_SECRET;
+
+    if (!BRIDGE_URL) {
+      console.error('TWILIO_BRIDGE_URL not configured');
+      callRegistry.update(callId, {
+        status: 'failed',
+        error: 'Bridge URL not configured'
+      });
+      return NextResponse.json(
+        { error: 'Server configuration error' },
+        { status: 500 }
+      );
+    }
 
     if (!BRIDGE_SECRET) {
       console.error('BRIDGE_SECRET not configured');
