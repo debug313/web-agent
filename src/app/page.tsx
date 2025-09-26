@@ -198,8 +198,14 @@ function HomeContent() {
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       async (event, session) => {
         if (event === 'SIGNED_IN' && session?.user) {
-          // User just signed in, reload the page to update state
-          window.location.reload();
+          // User just signed in, update state directly without reload
+          // This prevents the flickering issue caused by reload loops
+          await checkAuthAndLoadUsage();
+
+          // Clear auth tokens from URL to prevent re-detection
+          if (window.location.hash.includes('access_token')) {
+            window.history.replaceState({}, document.title, window.location.pathname);
+          }
         } else if (event === 'SIGNED_OUT') {
           setUser(null);
           setUserUsage(null);
