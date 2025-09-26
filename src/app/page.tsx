@@ -167,7 +167,7 @@ function HomeContent() {
             .insert({
               user_id: user.id,
               email: user.email || '',
-              free_seconds_used: localUsage, // Transfer localStorage usage
+              seconds_used: localUsage, // Transfer localStorage usage
               total_seconds_granted: 60, // 60 seconds for authenticated users
             })
             .select()
@@ -175,13 +175,13 @@ function HomeContent() {
 
           if (!createError && newUsage) {
             setUserUsage(newUsage as UserUsage);
-            setUsageSeconds(newUsage.free_seconds_used);
+            setUsageSeconds(newUsage.seconds_used);
             // Clear localStorage after transfer
             localStorage.removeItem('total_seconds_used');
           }
         } else if (usage) {
           setUserUsage(usage as UserUsage);
-          setUsageSeconds(usage.free_seconds_used);
+          setUsageSeconds(usage.seconds_used);
         }
       } else {
         // Not authenticated, use localStorage
@@ -250,7 +250,7 @@ function HomeContent() {
                 const { error } = await supabase
                   .from('user_usage')
                   .update({
-                    free_seconds_used: totalUsage,
+                    seconds_used: totalUsage,
                     updated_at: new Date().toISOString()
                   })
                   .eq('user_id', user.id);
@@ -282,7 +282,7 @@ function HomeContent() {
             await supabase
               .from('user_usage')
               .update({
-                free_seconds_used: limit,
+                seconds_used: limit,
                 updated_at: new Date().toISOString()
               })
               .eq('user_id', user.id);
@@ -347,7 +347,7 @@ function HomeContent() {
                 supabase
                   .from('user_usage')
                   .update({
-                    free_seconds_used: newTotalUsage,
+                    seconds_used: newTotalUsage,
                     updated_at: new Date().toISOString()
                   })
                   .eq('user_id', user.id);
@@ -498,7 +498,7 @@ function HomeContent() {
           await supabase
             .from('user_usage')
             .update({
-              free_seconds_used: newTotalUsage,
+              seconds_used: newTotalUsage,
               updated_at: new Date().toISOString()
             })
             .eq('user_id', user.id);
@@ -529,7 +529,7 @@ function HomeContent() {
 
       if (user && userUsage) {
         // Authenticated user - use Supabase data
-        currentUsage = userUsage.free_seconds_used;
+        currentUsage = userUsage.seconds_used;
         limit = userUsage.total_seconds_granted;
       } else {
         // Anonymous user - use localStorage

@@ -29,7 +29,7 @@ export interface UserUsage {
   id: string;
   user_id: string;
   email: string;
-  free_seconds_used: number;
+  seconds_used: number;
   total_seconds_granted: number;
   created_at: string;
   updated_at: string;
