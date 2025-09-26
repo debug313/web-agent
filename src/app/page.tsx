@@ -308,19 +308,26 @@ function HomeContent() {
           // For authenticated users, also update Supabase
           if (user && userUsage) {
             // Fire and forget - don't await to avoid blocking the timer
-            supabase
-              .from('user_usage')
-              .update({
-                free_seconds_used: totalUsage,
-                updated_at: new Date().toISOString()
-              })
-              .eq('user_id', user.id)
-              .then(() => {
-                console.log(`Usage saved to Supabase: ${totalUsage}s at ${currentSessionTime}s`);
-              })
-              .catch((error) => {
-                console.error('Failed to save usage to Supabase:', error);
-              });
+            // Use IIFE to handle async operation without blocking
+            (async () => {
+              try {
+                const { error } = await supabase
+                  .from('user_usage')
+                  .update({
+                    free_seconds_used: totalUsage,
+                    updated_at: new Date().toISOString()
+                  })
+                  .eq('user_id', user.id);
+
+                if (error) {
+                  console.error('Failed to save usage to Supabase:', error);
+                } else {
+                  console.log(`Usage saved to Supabase: ${totalUsage}s at ${currentSessionTime}s`);
+                }
+              } catch (error) {
+                console.error('Unexpected error saving usage:', error);
+              }
+            })();
           } else {
             console.log(`Usage saved to localStorage: ${totalUsage}s at ${currentSessionTime}s`);
           }
