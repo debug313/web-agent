@@ -1,22 +1,39 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Button } from './ui/Button';
 import { supabase } from '@/lib/supabase';
 import { USAGE_CONFIG } from '@/lib/config';
+import { User } from '@supabase/supabase-js';
+import { UserUsage } from '@/lib/supabase';
 
 interface UsageLimitModalProps {
   isOpen: boolean;
   onClose: () => void;
   remainingSeconds?: number;
+  user?: User | null;
+  userUsage?: UserUsage | null;
 }
 
-export function UsageLimitModal({ isOpen, onClose, remainingSeconds }: UsageLimitModalProps) {
+export function UsageLimitModal({ isOpen, onClose, remainingSeconds, user, userUsage }: UsageLimitModalProps) {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [email, setEmail] = useState('');
   const [emailSent, setEmailSent] = useState(false);
   const [isReturningUser, setIsReturningUser] = useState(false);
+  const [selectedTier, setSelectedTier] = useState<'basic' | 'pro' | null>(null);
+  const [showSubscriptionOptions, setShowSubscriptionOptions] = useState(false);
+
+  // Check if user has exhausted all free time and should see subscription options
+  useEffect(() => {
+    if (user && userUsage) {
+      const hasExhaustedFreeTime = userUsage.seconds_used >= userUsage.total_seconds_granted;
+      const hasNoActiveSubscription = userUsage.subscription_status !== 'active';
+      setShowSubscriptionOptions(hasExhaustedFreeTime && hasNoActiveSubscription);
+    } else {
+      setShowSubscriptionOptions(false);
+    }
+  }, [user, userUsage]);
 
   if (!isOpen) return null;
 
@@ -73,6 +90,40 @@ export function UsageLimitModal({ isOpen, onClose, remainingSeconds }: UsageLimi
     }
   };
 
+  const handleSubscriptionCheckout = async (tier: 'basic' | 'pro') => {
+    setIsLoading(true);
+    setError(null);
+    setSelectedTier(tier);
+
+    try {
+      const response = await fetch('/api/subscription/checkout', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ tier }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || 'Failed to create checkout session');
+      }
+
+      // Redirect to Stripe Checkout
+      if (data.url) {
+        window.location.href = data.url;
+      } else {
+        throw new Error('No checkout URL received');
+      }
+    } catch (err) {
+      console.error('Checkout error:', err);
+      setError(err instanceof Error ? err.message : 'Failed to start checkout');
+      setIsLoading(false);
+      setSelectedTier(null);
+    }
+  };
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center">
       {/* Backdrop */}
@@ -80,8 +131,101 @@ export function UsageLimitModal({ isOpen, onClose, remainingSeconds }: UsageLimi
 
       {/* Modal */}
       <div className="relative bg-[#2f2f2f] border border-[#404040] rounded-lg p-6 max-w-md w-full mx-4">
-        {!emailSent ? (
-          // Email Input State
+        {showSubscriptionOptions ? (
+          // Subscription Options State (user has exhausted all free time)
+          <>
+            <h2 className="text-xl font-semibold text-[#ececec] mb-4">
+              Choose Your Plan
+            </h2>
+
+            <p className="text-[#a0a0a0] mb-6">
+              You've used all your free minutes. Subscribe to continue using the voice agent.
+            </p>
+
+            {/* Subscription Tiers */}
+            <div className="space-y-4 mb-6">
+              {/* Basic Plan */}
+              <div className={`border rounded-lg p-4 cursor-pointer transition-all ${
+                selectedTier === 'basic'
+                  ? 'border-blue-500 bg-blue-500/10'
+                  : 'border-[#404040] hover:border-[#606060]'
+              }`}>
+                <div className="flex justify-between items-start mb-2">
+                  <div>
+                    <h3 className="text-lg font-semibold text-[#ececec]">Basic Plan</h3>
+                    <p className="text-2xl font-bold text-[#ececec] mt-1">$19.99<span className="text-sm font-normal text-[#a0a0a0]">/month</span></p>
+                  </div>
+                </div>
+                <ul className="text-sm text-[#a0a0a0] space-y-1">
+                  <li>• 30 minutes per month</li>
+                  <li>• WebRTC voice chat</li>
+                  <li>• Phone calling</li>
+                  <li>• Web search</li>
+                </ul>
+                <Button
+                  onClick={() => handleSubscriptionCheckout('basic')}
+                  disabled={isLoading}
+                  variant="primary"
+                  className="w-full mt-4 text-[#ececec]"
+                >
+                  {isLoading && selectedTier === 'basic' ? 'Processing...' : 'Subscribe to Basic'}
+                </Button>
+              </div>
+
+              {/* Pro Plan */}
+              <div className={`border rounded-lg p-4 cursor-pointer transition-all ${
+                selectedTier === 'pro'
+                  ? 'border-blue-500 bg-blue-500/10'
+                  : 'border-[#404040] hover:border-[#606060]'
+              }`}>
+                <div className="flex justify-between items-start mb-2">
+                  <div>
+                    <h3 className="text-lg font-semibold text-[#ececec]">Pro Plan</h3>
+                    <p className="text-2xl font-bold text-[#ececec] mt-1">$39.99<span className="text-sm font-normal text-[#a0a0a0]">/month</span></p>
+                  </div>
+                  <span className="bg-blue-500 text-white text-xs px-2 py-1 rounded">Popular</span>
+                </div>
+                <ul className="text-sm text-[#a0a0a0] space-y-1">
+                  <li>• 60 minutes per month</li>
+                  <li>• Everything in Basic</li>
+                  <li>• Priority support</li>
+                  <li>• Advanced features</li>
+                </ul>
+                <Button
+                  onClick={() => handleSubscriptionCheckout('pro')}
+                  disabled={isLoading}
+                  variant="primary"
+                  className="w-full mt-4 text-[#ececec]"
+                >
+                  {isLoading && selectedTier === 'pro' ? 'Processing...' : 'Subscribe to Pro'}
+                </Button>
+              </div>
+            </div>
+
+            {/* Error Message */}
+            {error && (
+              <div className="p-3 bg-red-900/20 border border-red-900/50 rounded-lg mb-4">
+                <p className="text-sm text-red-400">{error}</p>
+              </div>
+            )}
+
+            {/* Security Notice */}
+            <div className="p-3 bg-[#1a1a1a] rounded-lg mb-4">
+              <p className="text-xs text-[#a0a0a0] text-center">
+                Secure payment powered by Stripe. Cancel anytime.
+              </p>
+            </div>
+
+            <Button
+              onClick={onClose}
+              variant="outline"
+              className="w-full text-[#ececec]"
+            >
+              Maybe Later
+            </Button>
+          </>
+        ) : !emailSent ? (
+          // Email Input State (first-time free trial)
           <>
             <h2 className="text-xl font-semibold text-[#ececec] mb-4">
               Free Trial Limit Reached

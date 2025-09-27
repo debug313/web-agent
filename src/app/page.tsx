@@ -656,6 +656,8 @@ function HomeContent() {
             ? userUsage.total_seconds_granted - usageSeconds
             : USAGE_LIMIT - usageSeconds
         }
+        user={user}
+        userUsage={userUsage}
       />
 
       {/* Usage Display (for testing) */}
