@@ -35,7 +35,7 @@ function checkRateLimit(ip: string): boolean {
 
 export async function POST(req: NextRequest) {
   try {
-    // Initialize Stripe with API key
+    // Initialize Stripe with API key (fixed env vars)
     if (!process.env.STRIPE_SECRET_KEY) {
       console.error('STRIPE_SECRET_KEY is not defined');
       return NextResponse.json(
