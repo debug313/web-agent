@@ -457,17 +457,38 @@ fastify.register(async (fastify) => {
           // Track token usage from response.done
           if (response.type === 'response.done' && response.response?.usage) {
             const usage = response.response.usage;
-            const inputDetails = usage.input_token_details || {};
-            const outputDetails = usage.output_token_details || {};
 
-            // Update token tracking
-            tokenUsage.textInput += (inputDetails.text_tokens || 0) - (inputDetails.cached_tokens || 0);
-            tokenUsage.textInputCached += inputDetails.cached_tokens || 0;
-            tokenUsage.textOutput += outputDetails.text_tokens || 0;
-            tokenUsage.audioInput += inputDetails.audio_tokens || 0;
-            tokenUsage.audioOutput += outputDetails.audio_tokens || 0;
-            tokenUsage.total = tokenUsage.textInput + tokenUsage.textInputCached + tokenUsage.textOutput +
-                              tokenUsage.audioInput + tokenUsage.audioInputCached + tokenUsage.audioOutput;
+            // Try detailed breakdown first
+            if (usage.input_token_details || usage.output_token_details) {
+              const inputDetails = usage.input_token_details || {};
+              const outputDetails = usage.output_token_details || {};
+
+              // IMPORTANT: input tokens are CUMULATIVE (replace, don't sum)
+              tokenUsage.textInput = inputDetails.text_tokens || 0;
+              tokenUsage.audioInput = inputDetails.audio_tokens || 0;
+
+              // Cached tokens are a SUBSET of the above, not additional!
+              // Store for billing info but DON'T add to total
+              tokenUsage.textInputCached = inputDetails.cached_tokens || 0;
+              tokenUsage.audioInputCached = 0; // Would be in cached_tokens_details
+
+              // Output tokens are PER-RESPONSE (sum them)
+              tokenUsage.textOutput += outputDetails.text_tokens || 0;
+              tokenUsage.audioOutput += outputDetails.audio_tokens || 0;
+            }
+            // Fallback to simple totals
+            else if (usage.input_tokens !== undefined && usage.output_tokens !== undefined) {
+              // Input is cumulative - REPLACE
+              tokenUsage.audioInput = usage.input_tokens;
+              tokenUsage.textInput = 0; // Reset text since we only have total
+
+              // Output is per-response - SUM
+              tokenUsage.audioOutput += usage.output_tokens;
+            }
+
+            // Calculate total: DON'T include cached (they're already in text/audio)
+            tokenUsage.total = tokenUsage.textInput + tokenUsage.audioInput +
+                              tokenUsage.textOutput + tokenUsage.audioOutput;
 
             if (DEBUG_MODE) {
               console.log(`[TOKEN USAGE] Total: ${tokenUsage.total}, Audio: ${tokenUsage.audioInput}/${tokenUsage.audioOutput}`);
