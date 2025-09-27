@@ -35,4 +35,12 @@ export interface UserUsage {
   stripe_customer_id: string | null;
   created_at: string;
   updated_at: string;
+  // Token tracking fields
+  text_input_tokens: number;
+  text_input_cached_tokens: number;
+  text_output_tokens: number;
+  audio_input_tokens: number;
+  audio_input_cached_tokens: number;
+  audio_output_tokens: number;
+  total_tokens_granted: number;
 }

@@ -13,9 +13,20 @@ export const USAGE_CONFIG = {
   BASIC_TIER_SECONDS: Number(process.env.NEXT_PUBLIC_BASIC_SECONDS || 1800), // 30 minutes
   PRO_TIER_SECONDS: Number(process.env.NEXT_PUBLIC_PRO_SECONDS || 3600),     // 60 minutes
 
+  // Token limits (for token-based tracking)
+  ANONYMOUS_TOKEN_LIMIT: Number(process.env.NEXT_PUBLIC_ANONYMOUS_TOKEN_LIMIT || 50000),
+  EMAIL_BONUS_TOKENS: Number(process.env.NEXT_PUBLIC_EMAIL_BONUS_TOKENS || 50000),
+  BASIC_TIER_TOKENS: Number(process.env.NEXT_PUBLIC_BASIC_TOKENS || 1000000), // 1M tokens
+  PRO_TIER_TOKENS: Number(process.env.NEXT_PUBLIC_PRO_TOKENS || 3000000),     // 3M tokens
+
   // Get total free tier seconds (anonymous + email bonus)
   get TOTAL_FREE_SECONDS() {
     return this.ANONYMOUS_LIMIT + this.EMAIL_BONUS;
+  },
+
+  // Get total free tier tokens
+  get TOTAL_FREE_TOKENS() {
+    return this.ANONYMOUS_TOKEN_LIMIT + this.EMAIL_BONUS_TOKENS;
   }
 };
 
@@ -50,4 +61,22 @@ export function getSecondsGrantedForTier(tier: 'free' | 'active' | 'cancelled', 
 
   // Default to free tier if something is misconfigured
   return USAGE_CONFIG.TOTAL_FREE_SECONDS;
+}
+
+// Helper function to get tokens granted based on subscription status
+export function getTokensGrantedForTier(tier: 'free' | 'active' | 'cancelled', subscriptionLevel?: 'basic' | 'pro'): number {
+  if (tier === 'free' || tier === 'cancelled') {
+    return USAGE_CONFIG.TOTAL_FREE_TOKENS;
+  }
+
+  if (tier === 'active' && subscriptionLevel === 'pro') {
+    return USAGE_CONFIG.PRO_TIER_TOKENS;
+  }
+
+  if (tier === 'active' && subscriptionLevel === 'basic') {
+    return USAGE_CONFIG.BASIC_TIER_TOKENS;
+  }
+
+  // Default to free tier if something is misconfigured
+  return USAGE_CONFIG.TOTAL_FREE_TOKENS;
 }
