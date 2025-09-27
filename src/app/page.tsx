@@ -487,53 +487,38 @@ function HomeContent() {
       logServerEvent({ type: 'audio_interrupted' });
     });
 
-    // Token usage tracking
-    session.current.on('usage_update', (usage: any) => {
-      const inputDetails = usage.inputTokensDetails || {};
-      const outputDetails = usage.outputTokensDetails || {};
+    // Token usage tracking via transport events (same as Twilio bridge)
+    session.current.on('transport_event', (event: any) => {
+      // Extract usage from response.done events
+      if (event.type === 'response.done' && event.response?.usage) {
+        const usage = event.response.usage;
+        const inputDetails = usage.input_tokens_details || {};
+        const outputDetails = usage.output_tokens_details || {};
 
-      setTokenUsage(prev => {
-        const updated = {
-          textInput: prev.textInput + ((inputDetails.text_tokens || 0) - (inputDetails.cached_tokens || 0)),
-          textInputCached: prev.textInputCached + (inputDetails.cached_tokens || 0),
-          textOutput: prev.textOutput + (outputDetails.text_tokens || 0),
-          audioInput: prev.audioInput + (inputDetails.audio_tokens || 0),
-          audioInputCached: prev.audioInputCached, // Cached tokens don't distinguish audio vs text
-          audioOutput: prev.audioOutput + (outputDetails.audio_tokens || 0),
-          total: 0
-        };
-        updated.total = updated.textInput + updated.textInputCached + updated.textOutput +
-                       updated.audioInput + updated.audioInputCached + updated.audioOutput;
+        setTokenUsage(prev => {
+          const updated = {
+            textInput: prev.textInput + (inputDetails.text_tokens || 0),
+            textInputCached: prev.textInputCached + (inputDetails.cached_tokens || 0),
+            textOutput: prev.textOutput + (outputDetails.text_tokens || 0),
+            audioInput: prev.audioInput + (inputDetails.audio_tokens || 0),
+            audioInputCached: prev.audioInputCached + (inputDetails.audio_cached_tokens || 0),
+            audioOutput: prev.audioOutput + (outputDetails.audio_tokens || 0),
+            total: 0
+          };
+          updated.total = updated.textInput + updated.textInputCached + updated.textOutput +
+                         updated.audioInput + updated.audioInputCached + updated.audioOutput;
 
-        // Save periodically (every 10K tokens)
-        if (updated.total > 0 && updated.total % 10000 === 0) {
-          if (user && userUsage) {
-            // Save to Supabase for authenticated users
-            supabase
-              .from('user_usage')
-              .update({
-                text_input_tokens: updated.textInput,
-                text_input_cached_tokens: updated.textInputCached,
-                text_output_tokens: updated.textOutput,
-                audio_input_tokens: updated.audioInput,
-                audio_input_cached_tokens: updated.audioInputCached,
-                audio_output_tokens: updated.audioOutput,
-                updated_at: new Date().toISOString()
-              })
-              .eq('user_id', user.id)
-              .then(({ error }) => {
-                if (error) {
-                  console.error('Failed to save token usage to Supabase:', error);
-                }
-              });
-          } else {
-            // Save to localStorage for anonymous users
-            localStorage.setItem('token_usage', JSON.stringify(updated));
+          // Save periodically (every 10K tokens) or when crossing threshold
+          const prevThreshold = Math.floor((prev.total || 0) / 10000);
+          const newThreshold = Math.floor(updated.total / 10000);
+
+          if (updated.total > 0 && newThreshold > prevThreshold) {
+            saveTokenUsage(updated);
           }
-        }
 
-        return updated;
-      });
+          return updated;
+        });
+      }
     });
 
     session.current.on(
@@ -570,9 +555,43 @@ function HomeContent() {
     };
   }, [user, userUsage]);
 
+  // Helper function to save token usage to backend
+  const saveTokenUsage = async (usage: typeof tokenUsage) => {
+    try {
+      // Send to backend API for proper billing tracking
+      const response = await fetch('/api/usage/update', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          userId: user?.id || null,
+          tokenUsage: usage,
+          timestamp: new Date().toISOString()
+        })
+      });
+
+      if (!response.ok) {
+        console.error('Failed to save token usage:', await response.text());
+      }
+    } catch (error) {
+      console.error('Error saving token usage:', error);
+    }
+
+    // Also save to localStorage for anonymous users as fallback
+    if (!user) {
+      localStorage.setItem('token_usage', JSON.stringify(usage));
+    }
+  };
+
   async function connect() {
     if (isConnected) {
-      // Disconnecting - save usage
+      // Disconnecting - save token usage for billing
+      if (tokenUsage.total > 0) {
+        await saveTokenUsage(tokenUsage);
+      }
+
+      // Save time-based usage (legacy, keeping for backward compatibility)
       if (sessionStartTime) {
         const sessionDuration = Math.floor((Date.now() - sessionStartTime) / 1000);
         const limit = user && userUsage ? userUsage.total_seconds_granted : USAGE_LIMIT;
@@ -600,6 +619,7 @@ function HomeContent() {
           type: 'session_ended',
           sessionDuration,
           totalUsage: newTotalUsage,
+          tokenUsage: tokenUsage.total,
           isAuthenticated: !!user
         });
       }
