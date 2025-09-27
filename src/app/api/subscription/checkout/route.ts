@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import Stripe from 'stripe';
 import { supabase } from '@/lib/supabase';
+import { createServerSupabaseClient } from '@/lib/supabase-server';
 
 // Initialize Stripe
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
@@ -73,14 +74,16 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // 3. Get user's usage record
-    const { data: userUsage, error: fetchError } = await supabase
+    // 3. Get user's usage record using service role client
+    const serverSupabase = createServerSupabaseClient();
+    const { data: userUsage, error: fetchError } = await serverSupabase
       .from('user_usage')
       .select('*')
       .eq('user_id', user.id)
       .single();
 
     if (fetchError || !userUsage) {
+      console.error('Error fetching user usage:', fetchError);
       return NextResponse.json(
         { error: 'Could not find user usage record' },
         { status: 404 }
@@ -203,8 +206,9 @@ export async function GET(req: NextRequest) {
       );
     }
 
-    // Get user's Stripe customer ID
-    const { data: userUsage, error: fetchError } = await supabase
+    // Get user's Stripe customer ID using service role client
+    const serverSupabase = createServerSupabaseClient();
+    const { data: userUsage, error: fetchError } = await serverSupabase
       .from('user_usage')
       .select('stripe_customer_id')
       .eq('user_id', user.id)

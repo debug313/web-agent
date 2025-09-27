@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import Stripe from 'stripe';
-import { supabase } from '@/lib/supabase';
+import { createServerSupabaseClient } from '@/lib/supabase-server';
 import { USAGE_CONFIG } from '@/lib/config';
 
 // Initialize Stripe with your secret key
@@ -99,7 +99,8 @@ export async function POST(req: NextRequest) {
         }
 
         // Update user in Supabase
-        const { error } = await supabase
+        const serverSupabase = createServerSupabaseClient();
+        const { error } = await serverSupabase
           .from('user_usage')
           .update({
             subscription_status: 'active',
@@ -129,7 +130,8 @@ export async function POST(req: NextRequest) {
         const customerId = invoice.customer as string;
 
         // Find user by Stripe customer ID
-        const { data: user, error: fetchError } = await supabase
+        const serverSupabase2 = createServerSupabaseClient();
+        const { data: user, error: fetchError } = await serverSupabase2
           .from('user_usage')
           .select('*')
           .eq('stripe_customer_id', customerId)
@@ -141,7 +143,7 @@ export async function POST(req: NextRequest) {
         }
 
         // Reset usage for new billing period
-        const { error: updateError } = await supabase
+        const { error: updateError } = await serverSupabase2
           .from('user_usage')
           .update({
             seconds_used: 0, // Reset usage to 0
@@ -163,7 +165,8 @@ export async function POST(req: NextRequest) {
         const customerId = subscription.customer as string;
 
         // Update user status to cancelled
-        const { error } = await supabase
+        const serverSupabase3 = createServerSupabaseClient();
+        const { error } = await serverSupabase3
           .from('user_usage')
           .update({
             subscription_status: 'cancelled',
