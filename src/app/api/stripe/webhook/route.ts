@@ -1,0 +1,220 @@
+import { NextRequest, NextResponse } from 'next/server';
+import Stripe from 'stripe';
+import { supabase } from '@/lib/supabase';
+import { USAGE_CONFIG } from '@/lib/config';
+
+// Initialize Stripe with your secret key
+const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
+  apiVersion: '2025-08-27.basil',
+});
+
+// Disable body parsing, we need raw body for signature verification
+export const runtime = 'nodejs';
+
+// Track processed events to prevent duplicates
+const processedEvents = new Set<string>();
+
+export async function POST(req: NextRequest) {
+  let event: Stripe.Event;
+
+  try {
+    // Get raw body as text for signature verification
+    const body = await req.text();
+
+    // Get Stripe signature from headers
+    const signature = req.headers.get('stripe-signature');
+
+    if (!signature) {
+      console.error('No stripe-signature header found');
+      return NextResponse.json(
+        { error: 'No signature header' },
+        { status: 400 }
+      );
+    }
+
+    // Get webhook secret from environment
+    const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
+
+    if (!webhookSecret) {
+      console.error('STRIPE_WEBHOOK_SECRET not configured');
+      return NextResponse.json(
+        { error: 'Webhook secret not configured' },
+        { status: 500 }
+      );
+    }
+
+    // Verify webhook signature and construct event
+    try {
+      event = stripe.webhooks.constructEvent(
+        body,
+        signature,
+        webhookSecret
+      );
+    } catch (err) {
+      console.error('Webhook signature verification failed:', err);
+      return NextResponse.json(
+        { error: 'Invalid signature' },
+        { status: 400 }
+      );
+    }
+
+    // Prevent duplicate processing
+    if (processedEvents.has(event.id)) {
+      console.log(`Event ${event.id} already processed, skipping`);
+      return NextResponse.json({ received: true });
+    }
+
+    // Log event for debugging
+    console.log(`Processing webhook event: ${event.type} (${event.id})`);
+
+    // Handle different event types
+    switch (event.type) {
+      case 'checkout.session.completed': {
+        // New subscription created
+        const session = event.data.object as Stripe.Checkout.Session;
+
+        // Extract metadata (user_id and email from our checkout creation)
+        const userId = session.metadata?.user_id;
+        const email = session.metadata?.email || session.customer_email;
+
+        if (!userId || !email) {
+          console.error('Missing user_id or email in checkout session metadata');
+          break;
+        }
+
+        // Get subscription details
+        const subscription = await stripe.subscriptions.retrieve(session.subscription as string);
+        const priceId = subscription.items.data[0]?.price.id;
+
+        // Determine tier based on price ID
+        let secondsGranted = USAGE_CONFIG.TOTAL_FREE_SECONDS;
+        let tier = 'basic';
+
+        if (priceId === process.env.STRIPE_PRO_PRICE_ID) {
+          secondsGranted = USAGE_CONFIG.PRO_TIER_SECONDS;
+          tier = 'pro';
+        } else if (priceId === process.env.STRIPE_BASIC_PRICE_ID) {
+          secondsGranted = USAGE_CONFIG.BASIC_TIER_SECONDS;
+          tier = 'basic';
+        }
+
+        // Update user in Supabase
+        const { error } = await supabase
+          .from('user_usage')
+          .update({
+            subscription_status: 'active',
+            stripe_customer_id: session.customer as string,
+            total_seconds_granted: secondsGranted,
+            updated_at: new Date().toISOString()
+          })
+          .eq('user_id', userId);
+
+        if (error) {
+          console.error('Failed to update user subscription status:', error);
+        } else {
+          console.log(`Subscription activated for user ${userId} (${tier} tier)`);
+        }
+        break;
+      }
+
+      case 'invoice.payment_succeeded': {
+        // Subscription renewed (monthly payment)
+        const invoice = event.data.object as Stripe.Invoice;
+
+        // Skip first invoice (already handled by checkout.session.completed)
+        if (invoice.billing_reason === 'subscription_create') {
+          break;
+        }
+
+        const customerId = invoice.customer as string;
+
+        // Find user by Stripe customer ID
+        const { data: user, error: fetchError } = await supabase
+          .from('user_usage')
+          .select('*')
+          .eq('stripe_customer_id', customerId)
+          .single();
+
+        if (fetchError || !user) {
+          console.error('Could not find user for customer:', customerId);
+          break;
+        }
+
+        // Reset usage for new billing period
+        const { error: updateError } = await supabase
+          .from('user_usage')
+          .update({
+            seconds_used: 0, // Reset usage to 0
+            updated_at: new Date().toISOString()
+          })
+          .eq('stripe_customer_id', customerId);
+
+        if (updateError) {
+          console.error('Failed to reset user usage:', updateError);
+        } else {
+          console.log(`Usage reset for customer ${customerId} after renewal`);
+        }
+        break;
+      }
+
+      case 'customer.subscription.deleted': {
+        // Subscription cancelled or expired
+        const subscription = event.data.object as Stripe.Subscription;
+        const customerId = subscription.customer as string;
+
+        // Update user status to cancelled
+        const { error } = await supabase
+          .from('user_usage')
+          .update({
+            subscription_status: 'cancelled',
+            total_seconds_granted: USAGE_CONFIG.TOTAL_FREE_SECONDS, // Back to free tier
+            updated_at: new Date().toISOString()
+          })
+          .eq('stripe_customer_id', customerId);
+
+        if (error) {
+          console.error('Failed to update cancelled subscription:', error);
+        } else {
+          console.log(`Subscription cancelled for customer ${customerId}`);
+        }
+        break;
+      }
+
+      case 'invoice.payment_failed': {
+        // Payment failed (card declined, etc.)
+        const invoice = event.data.object as Stripe.Invoice;
+        const customerId = invoice.customer as string;
+
+        // Log the failure (you might want to send an email here)
+        console.warn(`Payment failed for customer ${customerId}`);
+
+        // Optionally update user status to 'past_due'
+        // For MVP, we'll let Stripe handle retries
+        break;
+      }
+
+      default:
+        // Unhandled event type (not an error, just not relevant to us)
+        console.log(`Unhandled event type: ${event.type}`);
+    }
+
+    // Mark event as processed
+    processedEvents.add(event.id);
+
+    // Clean up old events after 100 entries to prevent memory leak
+    if (processedEvents.size > 100) {
+      const eventsArray = Array.from(processedEvents);
+      eventsArray.slice(0, 50).forEach(id => processedEvents.delete(id));
+    }
+
+    // Return 200 to acknowledge receipt
+    return NextResponse.json({ received: true });
+
+  } catch (error) {
+    console.error('Webhook handler error:', error);
+    return NextResponse.json(
+      { error: 'Webhook handler failed' },
+      { status: 500 }
+    );
+  }
+}
