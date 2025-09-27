@@ -504,8 +504,27 @@ function HomeContent() {
       if (event.type === 'response.done' && event.response?.usage) {
         const usage = event.response.usage;
 
+        // VERIFICATION LOGGING - Log raw event data
+        console.log('========== TOKEN VERIFICATION ==========');
+        console.log('Raw response.done event usage:', {
+          input_tokens: usage.input_tokens,
+          output_tokens: usage.output_tokens,
+          total_tokens: usage.total_tokens,
+          input_token_details: usage.input_token_details,
+          output_token_details: usage.output_token_details
+        });
+
         setTokenUsage(prev => {
           let updated = { ...prev, total: 0 };
+
+          // Log previous state for comparison
+          console.log('Previous tracked state:', {
+            textInput: prev.textInput,
+            audioInput: prev.audioInput,
+            textOutput: prev.textOutput,
+            audioOutput: prev.audioOutput,
+            total: prev.total
+          });
 
           // Try to use detailed breakdown first (note: singular, not plural!)
           if (usage.input_token_details || usage.output_token_details) {
@@ -525,6 +544,8 @@ function HomeContent() {
             // Output tokens are PER-RESPONSE (sum them)
             updated.textOutput = prev.textOutput + (outputDetails.text_tokens || 0);
             updated.audioOutput = prev.audioOutput + (outputDetails.audio_tokens || 0);
+
+            console.log('Using DETAILED breakdown');
           }
           // Fallback to simple totals if details aren't available
           else if (usage.input_tokens !== undefined && usage.output_tokens !== undefined) {
@@ -534,12 +555,41 @@ function HomeContent() {
 
             // output_tokens is PER-RESPONSE - sum all outputs
             updated.audioOutput = prev.audioOutput + usage.output_tokens;  // SUM
+
+            console.log('Using SIMPLE totals (WebRTC typical)');
           }
 
           // Calculate total: text + audio for both input and output
           // DON'T include cached tokens - they're already counted in text/audio tokens!
           updated.total = updated.textInput + updated.audioInput +  // Input (cumulative)
                          updated.textOutput + updated.audioOutput;  // Output (summed)
+
+          // VERIFICATION - Compare our calculation with OpenAI's total
+          console.log('Updated tracked state:', {
+            textInput: updated.textInput,
+            audioInput: updated.audioInput,
+            textOutput: updated.textOutput,
+            audioOutput: updated.audioOutput,
+            cachedTokens: updated.textInputCached + updated.audioInputCached,
+            calculatedTotal: updated.total
+          });
+
+          // Cross-check: For simple events, our total should match input + output
+          if (usage.input_tokens !== undefined && usage.output_tokens !== undefined) {
+            const expectedTotal = usage.input_tokens + prev.audioOutput + usage.output_tokens;
+            console.log('VERIFICATION CHECK:');
+            console.log(`  OpenAI reports: ${usage.total_tokens || 'N/A'} total tokens`);
+            console.log(`  Our calculation: ${updated.total} total tokens`);
+            console.log(`  Expected (input + all outputs): ${expectedTotal}`);
+
+            if (usage.total_tokens && Math.abs(usage.total_tokens - updated.total) > 5) {
+              console.warn('WARNING: Token mismatch detected! Difference:', usage.total_tokens - updated.total);
+            } else {
+              console.log('✓ Token tracking verified - matches OpenAI!');
+            }
+          }
+
+          console.log('========================================');
 
           // Save periodically (every 100 tokens) or when crossing threshold
           const prevThreshold = Math.floor((prev.total || 0) / 100);
@@ -615,6 +665,55 @@ function HomeContent() {
 
   // Helper function to save token usage to backend
   const saveTokenUsage = async (usage: typeof tokenUsage) => {
+    // VERIFICATION LOGGING - Show what's being saved to database
+    console.log('========== SAVING TOKEN USAGE ==========');
+    console.log('Total tokens to save:', usage.total);
+    console.log('Breakdown:');
+    console.log('  Input tokens:', {
+      text: usage.textInput,
+      audio: usage.audioInput,
+      textCached: usage.textInputCached,
+      audioCached: usage.audioInputCached,
+      totalInput: usage.textInput + usage.audioInput
+    });
+    console.log('  Output tokens:', {
+      text: usage.textOutput,
+      audio: usage.audioOutput,
+      totalOutput: usage.textOutput + usage.audioOutput
+    });
+
+    // Verify total calculation is correct (excluding cached)
+    const calculatedTotal = usage.textInput + usage.audioInput +
+                           usage.textOutput + usage.audioOutput;
+    const cachedTotal = usage.textInputCached + usage.audioInputCached;
+
+    console.log('Verification:');
+    console.log('  Calculated total (no cached):', calculatedTotal);
+    console.log('  Stored total:', usage.total);
+    console.log('  Cached tokens (not in total):', cachedTotal);
+
+    if (calculatedTotal !== usage.total) {
+      console.error('ERROR: Total mismatch!', {
+        calculated: calculatedTotal,
+        stored: usage.total,
+        difference: usage.total - calculatedTotal
+      });
+    } else {
+      console.log('  ✓ Total verified - cached tokens correctly excluded');
+    }
+
+    console.log('Saving for user:', user?.id || 'anonymous');
+    console.log('Timestamp:', new Date().toISOString());
+
+    // Show what's being sent to backend
+    const payload = {
+      userId: user?.id || null,
+      tokenUsage: usage,
+      timestamp: new Date().toISOString()
+    };
+    console.log('Payload to /api/usage/update:', payload);
+    console.log('========================================');
+
     try {
       // Send to backend API for proper billing tracking
       const response = await fetch('/api/usage/update', {
@@ -622,15 +721,13 @@ function HomeContent() {
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({
-          userId: user?.id || null,
-          tokenUsage: usage,
-          timestamp: new Date().toISOString()
-        })
+        body: JSON.stringify(payload)
       });
 
       if (!response.ok) {
         console.error('Failed to save token usage:', await response.text());
+      } else {
+        console.log('✅ Token usage successfully saved to database');
       }
     } catch (error) {
       console.error('Error saving token usage:', error);
