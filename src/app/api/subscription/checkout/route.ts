@@ -3,6 +3,12 @@ import Stripe from 'stripe';
 import { supabase } from '@/lib/supabase';
 import { createServerSupabaseClient } from '@/lib/supabase-server';
 
+// Test: Moving Stripe initialization back to module level
+// Now that env vars are properly formatted (no trailing \n)
+const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
+  apiVersion: '2025-08-27.basil',
+});
+
 // Ensure Node.js runtime
 export const runtime = 'nodejs';
 
@@ -35,18 +41,18 @@ function checkRateLimit(ip: string): boolean {
 
 export async function POST(req: NextRequest) {
   try {
-    // Initialize Stripe with API key (fixed env vars)
-    if (!process.env.STRIPE_SECRET_KEY) {
-      console.error('STRIPE_SECRET_KEY is not defined');
-      return NextResponse.json(
-        { error: 'Payment system not configured' },
-        { status: 500 }
-      );
-    }
+    // COMMENTED OUT FOR TESTING: Initialize Stripe with API key (fixed env vars)
+    // if (!process.env.STRIPE_SECRET_KEY) {
+    //   console.error('STRIPE_SECRET_KEY is not defined');
+    //   return NextResponse.json(
+    //     { error: 'Payment system not configured' },
+    //     { status: 500 }
+    //   );
+    // }
 
-    const stripe = new Stripe(process.env.STRIPE_SECRET_KEY, {
-      apiVersion: '2025-08-27.basil',
-    });
+    // const stripe = new Stripe(process.env.STRIPE_SECRET_KEY, {
+    //   apiVersion: '2025-08-27.basil',
+    // });
 
     // 1. Rate limiting
     const ip = req.headers.get('x-forwarded-for') ||
@@ -192,18 +198,18 @@ export async function POST(req: NextRequest) {
 // Customer Portal endpoint for managing subscriptions
 export async function GET(req: NextRequest) {
   try {
-    // Initialize Stripe with API key
-    if (!process.env.STRIPE_SECRET_KEY) {
-      console.error('STRIPE_SECRET_KEY is not defined');
-      return NextResponse.json(
-        { error: 'Payment system not configured' },
-        { status: 500 }
-      );
-    }
+    // COMMENTED OUT FOR TESTING: Initialize Stripe with API key
+    // if (!process.env.STRIPE_SECRET_KEY) {
+    //   console.error('STRIPE_SECRET_KEY is not defined');
+    //   return NextResponse.json(
+    //     { error: 'Payment system not configured' },
+    //     { status: 500 }
+    //   );
+    // }
 
-    const stripe = new Stripe(process.env.STRIPE_SECRET_KEY, {
-      apiVersion: '2025-08-27.basil',
-    });
+    // const stripe = new Stripe(process.env.STRIPE_SECRET_KEY, {
+    //   apiVersion: '2025-08-27.basil',
+    // });
 
     // Get user session from Authorization header
     const authHeader = req.headers.get('authorization');
