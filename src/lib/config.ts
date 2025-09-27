@@ -14,8 +14,8 @@ export const USAGE_CONFIG = {
   PRO_TIER_SECONDS: Number(process.env.NEXT_PUBLIC_PRO_SECONDS || 3600),     // 60 minutes
 
   // Token limits (for token-based tracking) - MVP testing values
-  ANONYMOUS_TOKEN_LIMIT: Number(process.env.NEXT_PUBLIC_ANONYMOUS_TOKEN_LIMIT || 5000),  // Testing: ~30 seconds equivalent
-  EMAIL_BONUS_TOKENS: Number(process.env.NEXT_PUBLIC_EMAIL_BONUS_TOKENS || 5000),       // Testing: Additional tokens after email
+  ANONYMOUS_TOKEN_LIMIT: Number(process.env.NEXT_PUBLIC_ANONYMOUS_TOKEN_LIMIT || 2000),  // Testing: ~12 seconds equivalent
+  EMAIL_BONUS_TOKENS: Number(process.env.NEXT_PUBLIC_EMAIL_BONUS_TOKENS || 1000),       // Testing: Additional tokens after email
   BASIC_TIER_TOKENS: Number(process.env.NEXT_PUBLIC_BASIC_TOKENS || 1000000), // 1M tokens
   PRO_TIER_TOKENS: Number(process.env.NEXT_PUBLIC_PRO_TOKENS || 3000000),     // 3M tokens
 
