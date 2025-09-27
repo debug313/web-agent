@@ -182,6 +182,13 @@ function HomeContent() {
               // TIMING DISABLED: seconds_used: localUsage, // Transfer localStorage usage
               // TIMING DISABLED: total_seconds_granted: USAGE_CONFIG.TOTAL_FREE_SECONDS, // Configurable total for authenticated users
               total_tokens_granted: USAGE_CONFIG.TOTAL_FREE_TOKENS, // Token limit for authenticated users
+              // Transfer current token usage from anonymous session
+              text_input_tokens: tokenUsage.textInput,
+              text_input_cached_tokens: tokenUsage.textInputCached,
+              text_output_tokens: tokenUsage.textOutput,
+              audio_input_tokens: tokenUsage.audioInput,
+              audio_input_cached_tokens: tokenUsage.audioInputCached,
+              audio_output_tokens: tokenUsage.audioOutput,
             })
             .select()
             .single();
@@ -511,9 +518,9 @@ function HomeContent() {
           updated.total = updated.textInput + updated.textInputCached + updated.textOutput +
                          updated.audioInput + updated.audioInputCached + updated.audioOutput;
 
-          // Save periodically (every 10K tokens) or when crossing threshold
-          const prevThreshold = Math.floor((prev.total || 0) / 10000);
-          const newThreshold = Math.floor(updated.total / 10000);
+          // Save periodically (every 100 tokens) or when crossing threshold
+          const prevThreshold = Math.floor((prev.total || 0) / 100);
+          const newThreshold = Math.floor(updated.total / 100);
 
           if (updated.total > 0 && newThreshold > prevThreshold) {
             saveTokenUsage(updated);
@@ -840,11 +847,11 @@ function HomeContent() {
             'Anonymous:'
           )}
           {' '}
-          {Math.round(tokenUsage.total / 1000)}K/
-          {user && userUsage ? Math.round((userUsage.total_tokens_granted || USAGE_CONFIG.TOTAL_FREE_TOKENS) / 1000) : Math.round(USAGE_CONFIG.TOTAL_FREE_TOKENS / 1000)}K tokens
+          {tokenUsage.total}/
+          {user && userUsage ? (userUsage.total_tokens_granted || USAGE_CONFIG.TOTAL_FREE_TOKENS) : USAGE_CONFIG.ANONYMOUS_TOKEN_LIMIT} tokens
           {isConnected && tokenUsage.total > 0 && (
             <span className="text-[#ececec] ml-2">
-              (Session: {Math.round(tokenUsage.total / 1000)}K)
+              (Session: {tokenUsage.total})
             </span>
           )}
         </p>
