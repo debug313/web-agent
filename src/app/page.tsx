@@ -210,9 +210,9 @@ function HomeContent() {
             audioInput: usage.audio_input_tokens || 0,
             audioInputCached: usage.audio_input_cached_tokens || 0,
             audioOutput: usage.audio_output_tokens || 0,
-            total: (usage.text_input_tokens || 0) + (usage.text_input_cached_tokens || 0) +
-                   (usage.text_output_tokens || 0) + (usage.audio_input_tokens || 0) +
-                   (usage.audio_input_cached_tokens || 0) + (usage.audio_output_tokens || 0)
+            // Calculate total WITHOUT cached tokens (they're already included in text/audio tokens)
+            total: (usage.text_input_tokens || 0) + (usage.text_output_tokens || 0) +
+                   (usage.audio_input_tokens || 0) + (usage.audio_output_tokens || 0)
           });
         }
       } else {
