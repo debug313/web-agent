@@ -127,14 +127,14 @@ function HomeContent() {
   const [userText, setUserText] = useState<string>('');
 
   // Usage tracking state
-  const [usageSeconds, setUsageSeconds] = useState<number>(0);
-  const [currentSessionSeconds, setCurrentSessionSeconds] = useState<number>(0);
-  const [sessionStartTime, setSessionStartTime] = useState<number | null>(null);
+  // TIMING DISABLED: const [usageSeconds, setUsageSeconds] = useState<number>(0);
+  // TIMING DISABLED: const [currentSessionSeconds, setCurrentSessionSeconds] = useState<number>(0);
+  // TIMING DISABLED: const [sessionStartTime, setSessionStartTime] = useState<number | null>(null);
   const [showLimitModal, setShowLimitModal] = useState(false);
   const [wasDisconnectedDueToInactivity, setWasDisconnectedDueToInactivity] = useState(false);
-  const timerRef = useRef<NodeJS.Timeout | null>(null);
+  // TIMING DISABLED: const timerRef = useRef<NodeJS.Timeout | null>(null);
   const inactivityTimerRef = useRef<NodeJS.Timeout | null>(null);
-  const USAGE_LIMIT = USAGE_CONFIG.ANONYMOUS_LIMIT; // Configurable via environment
+  // TIMING DISABLED: const USAGE_LIMIT = USAGE_CONFIG.ANONYMOUS_LIMIT; // Configurable via environment
 
   // Token tracking state
   const [tokenUsage, setTokenUsage] = useState({
@@ -172,15 +172,15 @@ function HomeContent() {
 
         if (error && error.code === 'PGRST116') {
           // No record exists, create one
-          const localUsage = parseInt(localStorage.getItem('total_seconds_used') || '0', 10);
+          // TIMING DISABLED: const localUsage = parseInt(localStorage.getItem('total_seconds_used') || '0', 10);
 
           const { data: newUsage, error: createError } = await supabase
             .from('user_usage')
             .insert({
               user_id: user.id,
               email: user.email || '',
-              seconds_used: localUsage, // Transfer localStorage usage
-              total_seconds_granted: USAGE_CONFIG.TOTAL_FREE_SECONDS, // Configurable total for authenticated users
+              // TIMING DISABLED: seconds_used: localUsage, // Transfer localStorage usage
+              // TIMING DISABLED: total_seconds_granted: USAGE_CONFIG.TOTAL_FREE_SECONDS, // Configurable total for authenticated users
               total_tokens_granted: USAGE_CONFIG.TOTAL_FREE_TOKENS, // Token limit for authenticated users
             })
             .select()
@@ -188,13 +188,13 @@ function HomeContent() {
 
           if (!createError && newUsage) {
             setUserUsage(newUsage as UserUsage);
-            setUsageSeconds(newUsage.seconds_used);
-            // Clear localStorage after transfer
-            localStorage.removeItem('total_seconds_used');
+            // TIMING DISABLED: setUsageSeconds(newUsage.seconds_used);
+            // TIMING DISABLED: Clear localStorage after transfer
+            // TIMING DISABLED: localStorage.removeItem('total_seconds_used');
           }
         } else if (usage) {
           setUserUsage(usage as UserUsage);
-          setUsageSeconds(usage.seconds_used);
+          // TIMING DISABLED: setUsageSeconds(usage.seconds_used);
           // Load token usage from database
           setTokenUsage({
             textInput: usage.text_input_tokens || 0,
@@ -209,11 +209,11 @@ function HomeContent() {
           });
         }
       } else {
-        // Not authenticated, use localStorage
-        const storedUsage = localStorage.getItem('total_seconds_used');
-        if (storedUsage) {
-          setUsageSeconds(parseInt(storedUsage, 10));
-        }
+        // TIMING DISABLED: Not authenticated, use localStorage
+        // TIMING DISABLED: const storedUsage = localStorage.getItem('total_seconds_used');
+        // TIMING DISABLED: if (storedUsage) {
+        // TIMING DISABLED:   setUsageSeconds(parseInt(storedUsage, 10));
+        // TIMING DISABLED: }
         // Load token usage from localStorage
         const storedTokens = localStorage.getItem('token_usage');
         if (storedTokens) {
@@ -246,9 +246,9 @@ function HomeContent() {
         } else if (event === 'SIGNED_OUT') {
           setUser(null);
           setUserUsage(null);
-          // Reset to localStorage
-          const storedUsage = localStorage.getItem('total_seconds_used') || '0';
-          setUsageSeconds(parseInt(storedUsage, 10));
+          // TIMING DISABLED: Reset to localStorage
+          // TIMING DISABLED: const storedUsage = localStorage.getItem('total_seconds_used') || '0';
+          // TIMING DISABLED: setUsageSeconds(parseInt(storedUsage, 10));
         }
       }
     );
@@ -258,7 +258,9 @@ function HomeContent() {
     };
   }, []);
 
-  // Timer to track usage while connected
+  // TIMING DISABLED: Timer to track usage while connected
+  /*
+  TIMING DISABLED: Entire timer useEffect commented out
   useEffect(() => {
     if (isConnected && sessionStartTime) {
       timerRef.current = setInterval(async () => {
@@ -358,6 +360,7 @@ function HomeContent() {
       }
     };
   }, [isConnected, sessionStartTime, usageSeconds, user, userUsage]);
+  */
 
   // Handle page visibility changes - disconnect after 30s of being hidden
   useEffect(() => {
@@ -371,34 +374,34 @@ function HomeContent() {
           if (session.current && isConnected) {
             console.log('Disconnecting due to 20s of inactivity');
 
-            // Save usage before disconnecting
-            if (sessionStartTime) {
-              const sessionDuration = Math.floor((Date.now() - sessionStartTime) / 1000);
-              const limit = user && userUsage ? userUsage.total_seconds_granted : USAGE_LIMIT;
-              const newTotalUsage = Math.min(usageSeconds + sessionDuration, limit);
-
-              if (user && userUsage) {
-                // Update Supabase for authenticated users
-                supabase
-                  .from('user_usage')
-                  .update({
-                    seconds_used: newTotalUsage,
-                    updated_at: new Date().toISOString()
-                  })
-                  .eq('user_id', user.id);
-              } else {
-                // Update localStorage for anonymous users
-                localStorage.setItem('total_seconds_used', newTotalUsage.toString());
-              }
-
-              setUsageSeconds(newTotalUsage);
-            }
+            // TIMING DISABLED: Save usage before disconnecting
+            // TIMING DISABLED: if (sessionStartTime) {
+            // TIMING DISABLED:   const sessionDuration = Math.floor((Date.now() - sessionStartTime) / 1000);
+            // TIMING DISABLED:   const limit = user && userUsage ? userUsage.total_seconds_granted : USAGE_LIMIT;
+            // TIMING DISABLED:   const newTotalUsage = Math.min(usageSeconds + sessionDuration, limit);
+            // TIMING DISABLED:
+            // TIMING DISABLED:   if (user && userUsage) {
+            // TIMING DISABLED:     // Update Supabase for authenticated users
+            // TIMING DISABLED:     supabase
+            // TIMING DISABLED:       .from('user_usage')
+            // TIMING DISABLED:       .update({
+            // TIMING DISABLED:         seconds_used: newTotalUsage,
+            // TIMING DISABLED:         updated_at: new Date().toISOString()
+            // TIMING DISABLED:       })
+            // TIMING DISABLED:       .eq('user_id', user.id);
+            // TIMING DISABLED:   } else {
+            // TIMING DISABLED:     // Update localStorage for anonymous users
+            // TIMING DISABLED:     localStorage.setItem('total_seconds_used', newTotalUsage.toString());
+            // TIMING DISABLED:   }
+            // TIMING DISABLED:
+            // TIMING DISABLED:   setUsageSeconds(newTotalUsage);
+            // TIMING DISABLED: }
 
             // Disconnect and mark as inactivity disconnect
             session.current.close();
             setIsConnected(false);
-            setSessionStartTime(null);
-            setCurrentSessionSeconds(0);
+            // TIMING DISABLED: setSessionStartTime(null);
+            // TIMING DISABLED: setCurrentSessionSeconds(0);
             setWasDisconnectedDueToInactivity(true);
 
             logClientEvent({
@@ -426,7 +429,7 @@ function HomeContent() {
         inactivityTimerRef.current = null;
       }
     };
-  }, [isConnected, sessionStartTime, usageSeconds, user, userUsage]);
+  }, [isConnected, user, userUsage]); // TIMING DISABLED: removed sessionStartTime, usageSeconds from dependencies
 
   useEffect(() => {
     session.current = new RealtimeSession(agent, {
@@ -591,72 +594,72 @@ function HomeContent() {
         await saveTokenUsage(tokenUsage);
       }
 
-      // Save time-based usage (legacy, keeping for backward compatibility)
-      if (sessionStartTime) {
-        const sessionDuration = Math.floor((Date.now() - sessionStartTime) / 1000);
-        const limit = user && userUsage ? userUsage.total_seconds_granted : USAGE_LIMIT;
-        const newTotalUsage = Math.min(usageSeconds + sessionDuration, limit);
-
-        if (user && userUsage) {
-          // Update Supabase for authenticated users
-          await supabase
-            .from('user_usage')
-            .update({
-              seconds_used: newTotalUsage,
-              updated_at: new Date().toISOString()
-            })
-            .eq('user_id', user.id);
-        } else {
-          // Update localStorage for anonymous users
-          localStorage.setItem('total_seconds_used', newTotalUsage.toString());
-        }
-
-        setUsageSeconds(newTotalUsage);
-        setSessionStartTime(null);
-        setCurrentSessionSeconds(0);
-
-        logClientEvent({
-          type: 'session_ended',
-          sessionDuration,
-          totalUsage: newTotalUsage,
-          tokenUsage: tokenUsage.total,
-          isAuthenticated: !!user
-        });
-      }
+      // TIMING DISABLED: Save time-based usage (legacy, keeping for backward compatibility)
+      // TIMING DISABLED: if (sessionStartTime) {
+      // TIMING DISABLED:   const sessionDuration = Math.floor((Date.now() - sessionStartTime) / 1000);
+      // TIMING DISABLED:   const limit = user && userUsage ? userUsage.total_seconds_granted : USAGE_LIMIT;
+      // TIMING DISABLED:   const newTotalUsage = Math.min(usageSeconds + sessionDuration, limit);
+      // TIMING DISABLED:
+      // TIMING DISABLED:   if (user && userUsage) {
+      // TIMING DISABLED:     // Update Supabase for authenticated users
+      // TIMING DISABLED:     await supabase
+      // TIMING DISABLED:       .from('user_usage')
+      // TIMING DISABLED:       .update({
+      // TIMING DISABLED:         seconds_used: newTotalUsage,
+      // TIMING DISABLED:         updated_at: new Date().toISOString()
+      // TIMING DISABLED:       })
+      // TIMING DISABLED:       .eq('user_id', user.id);
+      // TIMING DISABLED:   } else {
+      // TIMING DISABLED:     // Update localStorage for anonymous users
+      // TIMING DISABLED:     localStorage.setItem('total_seconds_used', newTotalUsage.toString());
+      // TIMING DISABLED:   }
+      // TIMING DISABLED:
+      // TIMING DISABLED:   setUsageSeconds(newTotalUsage);
+      // TIMING DISABLED:   setSessionStartTime(null);
+      // TIMING DISABLED:   setCurrentSessionSeconds(0);
+      // TIMING DISABLED:
+      // TIMING DISABLED:   logClientEvent({
+      // TIMING DISABLED:     type: 'session_ended',
+      // TIMING DISABLED:     sessionDuration,
+      // TIMING DISABLED:     totalUsage: newTotalUsage,
+      // TIMING DISABLED:     tokenUsage: tokenUsage.total,
+      // TIMING DISABLED:     isAuthenticated: !!user
+      // TIMING DISABLED:   });
+      // TIMING DISABLED: }
 
       await session.current?.close();
       setIsConnected(false);
       logClientEvent({ type: 'disconnected' });
     } else {
-      // Check usage limit before connecting
-      let currentUsage = 0;
-      let limit = USAGE_LIMIT;
-
-      if (user && userUsage) {
-        // Authenticated user - use Supabase data
-        currentUsage = userUsage.seconds_used;
-        limit = userUsage.total_seconds_granted;
-      } else {
-        // Anonymous user - use localStorage
-        currentUsage = parseInt(localStorage.getItem('total_seconds_used') || '0', 10);
-      }
-
-      if (currentUsage >= limit) {
-        setShowLimitModal(true);
-        logClientEvent({
-          type: 'connection_blocked_limit',
-          currentUsage,
-          limit,
-          isAuthenticated: !!user
-        });
-        return;
-      }
-
-      logClientEvent({
-        type: 'connection_attempt',
-        currentUsage,
-        remainingSeconds: USAGE_LIMIT - currentUsage
-      });
+      // TIMING DISABLED: Check usage limit before connecting
+      // TIMING DISABLED: let currentUsage = 0;
+      // TIMING DISABLED: let limit = USAGE_LIMIT;
+      // TIMING DISABLED:
+      // TIMING DISABLED: if (user && userUsage) {
+      // TIMING DISABLED:   // Authenticated user - use Supabase data
+      // TIMING DISABLED:   currentUsage = userUsage.seconds_used;
+      // TIMING DISABLED:   limit = userUsage.total_seconds_granted;
+      // TIMING DISABLED: } else {
+      // TIMING DISABLED:   // Anonymous user - use localStorage
+      // TIMING DISABLED:   currentUsage = parseInt(localStorage.getItem('total_seconds_used') || '0', 10);
+      // TIMING DISABLED: }
+      // TIMING DISABLED:
+      // TIMING DISABLED: if (currentUsage >= limit) {
+      // TIMING DISABLED:   setShowLimitModal(true);
+      // TIMING DISABLED:   logClientEvent({
+      // TIMING DISABLED:     type: 'connection_blocked_limit',
+      // TIMING DISABLED:     currentUsage,
+      // TIMING DISABLED:     limit,
+      // TIMING DISABLED:     isAuthenticated: !!user
+      // TIMING DISABLED:   });
+      // TIMING DISABLED:   return;
+      // TIMING DISABLED: }
+      // TIMING DISABLED:
+      // TIMING DISABLED: logClientEvent({
+      // TIMING DISABLED:   type: 'connection_attempt',
+      // TIMING DISABLED:   currentUsage,
+      // TIMING DISABLED:   remainingSeconds: USAGE_LIMIT - currentUsage
+      // TIMING DISABLED: });
 
       const token = await getToken();
       try {
@@ -664,13 +667,13 @@ function HomeContent() {
           apiKey: token,
         });
         setIsConnected(true);
-        setSessionStartTime(Date.now());
-        setUsageSeconds(currentUsage);
+        // TIMING DISABLED: setSessionStartTime(Date.now());
+        // TIMING DISABLED: setUsageSeconds(currentUsage);
         setWasDisconnectedDueToInactivity(false); // Clear inactivity message on new connection
-        setCurrentSessionSeconds(0);
+        // TIMING DISABLED: setCurrentSessionSeconds(0);
         logServerEvent({
-          type: 'connection_success',
-          remainingSeconds: USAGE_LIMIT - currentUsage
+          type: 'connection_success'
+          // TIMING DISABLED: remainingSeconds: USAGE_LIMIT - currentUsage
         });
       } catch (error) {
         console.error('Error connecting to session', error);
@@ -755,11 +758,11 @@ function HomeContent() {
       <UsageLimitModal
         isOpen={showLimitModal}
         onClose={() => setShowLimitModal(false)}
-        remainingSeconds={
-          user && userUsage
-            ? userUsage.total_seconds_granted - usageSeconds
-            : USAGE_LIMIT - usageSeconds
-        }
+        // TIMING DISABLED: remainingSeconds={
+        // TIMING DISABLED:   user && userUsage
+        // TIMING DISABLED:     ? userUsage.total_seconds_granted - usageSeconds
+        // TIMING DISABLED:     : USAGE_LIMIT - usageSeconds
+        // TIMING DISABLED: }
         user={user}
         userUsage={userUsage}
       />
