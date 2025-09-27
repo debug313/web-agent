@@ -502,19 +502,29 @@ function HomeContent() {
       // Extract usage from response.done events
       if (event.type === 'response.done' && event.response?.usage) {
         const usage = event.response.usage;
-        const inputDetails = usage.input_tokens_details || {};
-        const outputDetails = usage.output_tokens_details || {};
 
         setTokenUsage(prev => {
-          const updated = {
-            textInput: prev.textInput + (inputDetails.text_tokens || 0),
-            textInputCached: prev.textInputCached + (inputDetails.cached_tokens || 0),
-            textOutput: prev.textOutput + (outputDetails.text_tokens || 0),
-            audioInput: prev.audioInput + (inputDetails.audio_tokens || 0),
-            audioInputCached: prev.audioInputCached + (inputDetails.audio_cached_tokens || 0),
-            audioOutput: prev.audioOutput + (outputDetails.audio_tokens || 0),
-            total: 0
-          };
+          let updated = { ...prev, total: 0 };
+
+          // Try to use detailed breakdown first (note: singular, not plural!)
+          if (usage.input_token_details || usage.output_token_details) {
+            const inputDetails = usage.input_token_details || {};
+            const outputDetails = usage.output_token_details || {};
+
+            updated.textInput = prev.textInput + (inputDetails.text_tokens || 0);
+            updated.textInputCached = prev.textInputCached + (inputDetails.cached_tokens || 0);
+            updated.textOutput = prev.textOutput + (outputDetails.text_tokens || 0);
+            updated.audioInput = prev.audioInput + (inputDetails.audio_tokens || 0);
+            updated.audioInputCached = prev.audioInputCached + (inputDetails.audio_cached_tokens || 0);
+            updated.audioOutput = prev.audioOutput + (outputDetails.audio_tokens || 0);
+          }
+          // Fallback to simple totals if details aren't available
+          else if (usage.input_tokens !== undefined && usage.output_tokens !== undefined) {
+            // For voice chat, attribute all tokens to audio
+            updated.audioInput = prev.audioInput + usage.input_tokens;
+            updated.audioOutput = prev.audioOutput + usage.output_tokens;
+          }
+
           updated.total = updated.textInput + updated.textInputCached + updated.textOutput +
                          updated.audioInput + updated.audioInputCached + updated.audioOutput;
 
