@@ -3,11 +3,6 @@ import Stripe from 'stripe';
 import { createServerSupabaseClient } from '@/lib/supabase-server';
 import { USAGE_CONFIG } from '@/lib/config';
 
-// Initialize Stripe with your secret key
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
-  apiVersion: '2025-08-27.basil',
-});
-
 // Disable body parsing, we need raw body for signature verification
 export const runtime = 'nodejs';
 
@@ -16,6 +11,19 @@ const processedEvents = new Set<string>();
 
 export async function POST(req: NextRequest) {
   let event: Stripe.Event;
+
+  // Initialize Stripe
+  if (!process.env.STRIPE_SECRET_KEY) {
+    console.error('STRIPE_SECRET_KEY is not defined');
+    return NextResponse.json(
+      { error: 'Webhook handler not configured' },
+      { status: 500 }
+    );
+  }
+
+  const stripe = new Stripe(process.env.STRIPE_SECRET_KEY, {
+    apiVersion: '2025-08-27.basil',
+  });
 
   try {
     // Get raw body as text for signature verification
