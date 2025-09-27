@@ -213,6 +213,17 @@ fastify.register(async (fastify) => {
     let messageCount = 0;
     let webhookSent = false;  // Idempotency flag for webhook dispatch
 
+    // Token usage tracking
+    let tokenUsage = {
+      textInput: 0,
+      textInputCached: 0,
+      textOutput: 0,
+      audioInput: 0,
+      audioInputCached: 0,
+      audioOutput: 0,
+      total: 0
+    };
+
     // Debug: Try multiple event patterns
     console.log('Setting up message handlers...');
 
@@ -273,7 +284,7 @@ fastify.register(async (fastify) => {
             if (!webhookSent && connectionCallId) {
               console.log(`[WEBHOOK] Sending webhook for callId: ${connectionCallId} (transcript items: ${connectionTranscript.length})`);
               webhookSent = true;
-              sendTranscriptToNext(connectionCallId, connectionTranscript);
+              sendTranscriptToNext(connectionCallId, connectionTranscript, tokenUsage);
             } else {
               console.log(`[WEBHOOK] Not sending - already sent or no callId`);
             }
@@ -443,6 +454,26 @@ fastify.register(async (fastify) => {
             }
           }
 
+          // Track token usage from response.done
+          if (response.type === 'response.done' && response.response?.usage) {
+            const usage = response.response.usage;
+            const inputDetails = usage.input_token_details || {};
+            const outputDetails = usage.output_token_details || {};
+
+            // Update token tracking
+            tokenUsage.textInput += (inputDetails.text_tokens || 0) - (inputDetails.cached_tokens || 0);
+            tokenUsage.textInputCached += inputDetails.cached_tokens || 0;
+            tokenUsage.textOutput += outputDetails.text_tokens || 0;
+            tokenUsage.audioInput += inputDetails.audio_tokens || 0;
+            tokenUsage.audioOutput += outputDetails.audio_tokens || 0;
+            tokenUsage.total = tokenUsage.textInput + tokenUsage.textInputCached + tokenUsage.textOutput +
+                              tokenUsage.audioInput + tokenUsage.audioInputCached + tokenUsage.audioOutput;
+
+            if (DEBUG_MODE) {
+              console.log(`[TOKEN USAGE] Total: ${tokenUsage.total}, Audio: ${tokenUsage.audioInput}/${tokenUsage.audioOutput}`);
+            }
+          }
+
           // Handle audio output from OpenAI
           if (response.type === 'response.output_audio.delta' && response.delta) {
             // Send audio back to Twilio
@@ -498,7 +529,7 @@ fastify.register(async (fastify) => {
       if (!webhookSent && connectionCallId) {
         console.log(`[WEBHOOK] Sending webhook on close for callId: ${connectionCallId} (transcript items: ${connectionTranscript.length})`);
         webhookSent = true;
-        sendTranscriptToNext(connectionCallId, connectionTranscript);
+        sendTranscriptToNext(connectionCallId, connectionTranscript, tokenUsage);
       }
 
       // Clean up context
@@ -517,7 +548,7 @@ fastify.register(async (fastify) => {
 /**
  * Send transcript and results back to Next.js via webhook
  */
-async function sendTranscriptToNext(callId, transcript) {
+async function sendTranscriptToNext(callId, transcript, tokenUsage = null) {
   try {
     // Build clean conversation from transcript
     const conversation = buildConversation(transcript);
@@ -529,7 +560,8 @@ async function sendTranscriptToNext(callId, transcript) {
       status: 'completed',
       transcript: JSON.stringify(transcript),  // Raw transcript for debugging
       conversation: conversation,               // Clean conversation for agent
-      summary: summary
+      summary: summary,
+      tokenUsage: tokenUsage                    // Token usage tracking
     };
 
     // Send webhook to Next.js

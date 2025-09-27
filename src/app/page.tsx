@@ -136,6 +136,17 @@ function HomeContent() {
   const inactivityTimerRef = useRef<NodeJS.Timeout | null>(null);
   const USAGE_LIMIT = USAGE_CONFIG.ANONYMOUS_LIMIT; // Configurable via environment
 
+  // Token tracking state
+  const [tokenUsage, setTokenUsage] = useState({
+    textInput: 0,
+    textInputCached: 0,
+    textOutput: 0,
+    audioInput: 0,
+    audioInputCached: 0,
+    audioOutput: 0,
+    total: 0
+  });
+
   // Auth state
   const [user, setUser] = useState<User | null>(null);
   const [userUsage, setUserUsage] = useState<UserUsage | null>(null);
@@ -170,6 +181,7 @@ function HomeContent() {
               email: user.email || '',
               seconds_used: localUsage, // Transfer localStorage usage
               total_seconds_granted: USAGE_CONFIG.TOTAL_FREE_SECONDS, // Configurable total for authenticated users
+              total_tokens_granted: USAGE_CONFIG.TOTAL_FREE_TOKENS, // Token limit for authenticated users
             })
             .select()
             .single();
@@ -183,12 +195,34 @@ function HomeContent() {
         } else if (usage) {
           setUserUsage(usage as UserUsage);
           setUsageSeconds(usage.seconds_used);
+          // Load token usage from database
+          setTokenUsage({
+            textInput: usage.text_input_tokens || 0,
+            textInputCached: usage.text_input_cached_tokens || 0,
+            textOutput: usage.text_output_tokens || 0,
+            audioInput: usage.audio_input_tokens || 0,
+            audioInputCached: usage.audio_input_cached_tokens || 0,
+            audioOutput: usage.audio_output_tokens || 0,
+            total: (usage.text_input_tokens || 0) + (usage.text_input_cached_tokens || 0) +
+                   (usage.text_output_tokens || 0) + (usage.audio_input_tokens || 0) +
+                   (usage.audio_input_cached_tokens || 0) + (usage.audio_output_tokens || 0)
+          });
         }
       } else {
         // Not authenticated, use localStorage
         const storedUsage = localStorage.getItem('total_seconds_used');
         if (storedUsage) {
           setUsageSeconds(parseInt(storedUsage, 10));
+        }
+        // Load token usage from localStorage
+        const storedTokens = localStorage.getItem('token_usage');
+        if (storedTokens) {
+          try {
+            const parsed = JSON.parse(storedTokens);
+            setTokenUsage(parsed);
+          } catch (e) {
+            console.error('Failed to parse stored token usage:', e);
+          }
         }
       }
 
@@ -452,6 +486,56 @@ function HomeContent() {
     session.current.on('audio_interrupted', () => {
       logServerEvent({ type: 'audio_interrupted' });
     });
+
+    // Token usage tracking
+    session.current.on('usage_update', (usage: any) => {
+      const inputDetails = usage.inputTokensDetails || {};
+      const outputDetails = usage.outputTokensDetails || {};
+
+      setTokenUsage(prev => {
+        const updated = {
+          textInput: prev.textInput + ((inputDetails.text_tokens || 0) - (inputDetails.cached_tokens || 0)),
+          textInputCached: prev.textInputCached + (inputDetails.cached_tokens || 0),
+          textOutput: prev.textOutput + (outputDetails.text_tokens || 0),
+          audioInput: prev.audioInput + (inputDetails.audio_tokens || 0),
+          audioInputCached: prev.audioInputCached, // Cached tokens don't distinguish audio vs text
+          audioOutput: prev.audioOutput + (outputDetails.audio_tokens || 0),
+          total: 0
+        };
+        updated.total = updated.textInput + updated.textInputCached + updated.textOutput +
+                       updated.audioInput + updated.audioInputCached + updated.audioOutput;
+
+        // Save periodically (every 10K tokens)
+        if (updated.total > 0 && updated.total % 10000 === 0) {
+          if (user && userUsage) {
+            // Save to Supabase for authenticated users
+            supabase
+              .from('user_usage')
+              .update({
+                text_input_tokens: updated.textInput,
+                text_input_cached_tokens: updated.textInputCached,
+                text_output_tokens: updated.textOutput,
+                audio_input_tokens: updated.audioInput,
+                audio_input_cached_tokens: updated.audioInputCached,
+                audio_output_tokens: updated.audioOutput,
+                updated_at: new Date().toISOString()
+              })
+              .eq('user_id', user.id)
+              .then(({ error }) => {
+                if (error) {
+                  console.error('Failed to save token usage to Supabase:', error);
+                }
+              });
+          } else {
+            // Save to localStorage for anonymous users
+            localStorage.setItem('token_usage', JSON.stringify(updated));
+          }
+        }
+
+        return updated;
+      });
+    });
+
     session.current.on(
       'tool_approval_requested',
       (_context, _agent, approvalRequest) => {
@@ -484,7 +568,7 @@ function HomeContent() {
         session.current = null;
       }
     };
-  }, []);
+  }, [user, userUsage]);
 
   async function connect() {
     if (isConnected) {
@@ -672,11 +756,11 @@ function HomeContent() {
             'Anonymous:'
           )}
           {' '}
-          {usageSeconds + currentSessionSeconds}/
-          {user && userUsage ? userUsage.total_seconds_granted : USAGE_LIMIT}s
-          {isConnected && (
+          {Math.round(tokenUsage.total / 1000)}K/
+          {user && userUsage ? Math.round((userUsage.total_tokens_granted || USAGE_CONFIG.TOTAL_FREE_TOKENS) / 1000) : Math.round(USAGE_CONFIG.TOTAL_FREE_TOKENS / 1000)}K tokens
+          {isConnected && tokenUsage.total > 0 && (
             <span className="text-[#ececec] ml-2">
-              (Session: {currentSessionSeconds}s)
+              (Session: {Math.round(tokenUsage.total / 1000)}K)
             </span>
           )}
         </p>

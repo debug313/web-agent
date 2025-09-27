@@ -102,13 +102,16 @@ export async function POST(req: NextRequest) {
 
         // Determine tier based on price ID
         let secondsGranted = USAGE_CONFIG.TOTAL_FREE_SECONDS;
+        let tokensGranted = USAGE_CONFIG.TOTAL_FREE_TOKENS;
         let tier = 'basic';
 
         if (priceId === process.env.STRIPE_PRO_PRICE_ID) {
           secondsGranted = USAGE_CONFIG.PRO_TIER_SECONDS;
+          tokensGranted = USAGE_CONFIG.PRO_TIER_TOKENS;
           tier = 'pro';
         } else if (priceId === process.env.STRIPE_BASIC_PRICE_ID) {
           secondsGranted = USAGE_CONFIG.BASIC_TIER_SECONDS;
+          tokensGranted = USAGE_CONFIG.BASIC_TIER_TOKENS;
           tier = 'basic';
         }
 
@@ -120,6 +123,7 @@ export async function POST(req: NextRequest) {
             subscription_status: 'active',
             stripe_customer_id: session.customer as string,
             total_seconds_granted: secondsGranted,
+            total_tokens_granted: tokensGranted,
             updated_at: new Date().toISOString()
           })
           .eq('user_id', userId);
@@ -185,6 +189,7 @@ export async function POST(req: NextRequest) {
           .update({
             subscription_status: 'cancelled',
             total_seconds_granted: USAGE_CONFIG.TOTAL_FREE_SECONDS, // Back to free tier
+            total_tokens_granted: USAGE_CONFIG.TOTAL_FREE_TOKENS, // Back to free tier tokens
             updated_at: new Date().toISOString()
           })
           .eq('stripe_customer_id', customerId);
