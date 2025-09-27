@@ -11,11 +11,12 @@ interface UsageLimitModalProps {
   isOpen: boolean;
   onClose: () => void;
   remainingSeconds?: number;
+  remainingTokens?: number;
   user?: User | null;
   userUsage?: UserUsage | null;
 }
 
-export function UsageLimitModal({ isOpen, onClose, remainingSeconds, user, userUsage }: UsageLimitModalProps) {
+export function UsageLimitModal({ isOpen, onClose, remainingSeconds, remainingTokens, user, userUsage }: UsageLimitModalProps) {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [email, setEmail] = useState('');
@@ -240,7 +241,7 @@ export function UsageLimitModal({ isOpen, onClose, remainingSeconds, user, userU
             </h2>
 
             <p className="text-[#a0a0a0] mb-6">
-              You've used your {USAGE_CONFIG.ANONYMOUS_LIMIT}-second free trial. Enter your email to get an additional {USAGE_CONFIG.EMAIL_BONUS} seconds of voice chat time.
+              You've used your {USAGE_CONFIG.ANONYMOUS_TOKEN_LIMIT} token free trial. Enter your email to get an additional {USAGE_CONFIG.EMAIL_BONUS_TOKENS} tokens for voice chat.
             </p>
 
             {/* Show hint for multi-device usage */}
@@ -250,9 +251,9 @@ export function UsageLimitModal({ isOpen, onClose, remainingSeconds, user, userU
               </p>
             </div>
 
-            {remainingSeconds !== undefined && remainingSeconds <= 0 && (
+            {remainingTokens !== undefined && remainingTokens <= 0 && (
               <p className="text-sm text-[#a0a0a0] mb-4">
-                You've reached the {USAGE_CONFIG.ANONYMOUS_LIMIT}-second limit for anonymous users
+                You've reached the {USAGE_CONFIG.ANONYMOUS_TOKEN_LIMIT} token limit for anonymous users
               </p>
             )}
 
@@ -327,7 +328,7 @@ export function UsageLimitModal({ isOpen, onClose, remainingSeconds, user, userU
                   <li>2. Click the sign-in link</li>
                   <li>3. {isReturningUser
                     ? 'You\'ll be signed in on the device where you click the link'
-                    : `Return here for ${USAGE_CONFIG.EMAIL_BONUS} more seconds of voice chat`}</li>
+                    : `Return here for ${USAGE_CONFIG.EMAIL_BONUS_TOKENS} more tokens for voice chat`}</li>
                 </ol>
               </div>
 
