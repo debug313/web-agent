@@ -519,6 +519,31 @@ function HomeContent() {
             saveTokenUsage(updated);
           }
 
+          // Check token limits and disconnect if exceeded
+          let tokenLimit = USAGE_CONFIG.ANONYMOUS_TOKEN_LIMIT;
+          if (user && userUsage) {
+            tokenLimit = userUsage.total_tokens_granted || USAGE_CONFIG.TOTAL_FREE_TOKENS;
+          }
+
+          if (updated.total >= tokenLimit) {
+            // Disconnect and show modal
+            setTimeout(() => {
+              session.current?.close();
+              setIsConnected(false);
+              setShowLimitModal(true);
+
+              // Save final token usage
+              saveTokenUsage(updated);
+
+              logClientEvent({
+                type: 'token_limit_reached',
+                totalTokens: updated.total,
+                tokenLimit,
+                isAuthenticated: !!user
+              });
+            }, 100); // Small delay to ensure state updates complete
+          }
+
           return updated;
         });
       }
@@ -661,6 +686,37 @@ function HomeContent() {
       // TIMING DISABLED:   remainingSeconds: USAGE_LIMIT - currentUsage
       // TIMING DISABLED: });
 
+      // Check token usage limit before connecting
+      let currentTokens = 0;
+      let tokenLimit = USAGE_CONFIG.ANONYMOUS_TOKEN_LIMIT;
+
+      if (user && userUsage) {
+        // Authenticated user - use token data from database
+        currentTokens = tokenUsage.total;
+        tokenLimit = userUsage.total_tokens_granted || USAGE_CONFIG.TOTAL_FREE_TOKENS;
+      } else {
+        // Anonymous user - use current session token usage
+        currentTokens = tokenUsage.total;
+        tokenLimit = USAGE_CONFIG.ANONYMOUS_TOKEN_LIMIT;
+      }
+
+      if (currentTokens >= tokenLimit) {
+        setShowLimitModal(true);
+        logClientEvent({
+          type: 'connection_blocked_token_limit',
+          currentTokens,
+          tokenLimit,
+          isAuthenticated: !!user
+        });
+        return;
+      }
+
+      logClientEvent({
+        type: 'connection_attempt',
+        currentTokens,
+        remainingTokens: tokenLimit - currentTokens
+      });
+
       const token = await getToken();
       try {
         await session.current?.connect({
@@ -763,6 +819,11 @@ function HomeContent() {
         // TIMING DISABLED:     ? userUsage.total_seconds_granted - usageSeconds
         // TIMING DISABLED:     : USAGE_LIMIT - usageSeconds
         // TIMING DISABLED: }
+        remainingTokens={
+          user && userUsage
+            ? (userUsage.total_tokens_granted || USAGE_CONFIG.TOTAL_FREE_TOKENS) - tokenUsage.total
+            : USAGE_CONFIG.ANONYMOUS_TOKEN_LIMIT - tokenUsage.total
+        }
         user={user}
         userUsage={userUsage}
       />
