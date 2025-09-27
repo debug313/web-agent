@@ -51,12 +51,24 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // 2. Get user session
-    const { data: { user } } = await supabase.auth.getUser();
+    // 2. Get user session from Authorization header
+    const authHeader = req.headers.get('authorization');
 
-    if (!user) {
+    if (!authHeader || !authHeader.startsWith('Bearer ')) {
       return NextResponse.json(
-        { error: 'You must be logged in to subscribe' },
+        { error: 'Missing or invalid authorization header' },
+        { status: 401 }
+      );
+    }
+
+    const token = authHeader.replace('Bearer ', '');
+
+    // Validate token and get user
+    const { data: { user }, error: authError } = await supabase.auth.getUser(token);
+
+    if (authError || !user) {
+      return NextResponse.json(
+        { error: 'Invalid authentication token' },
         { status: 401 }
       );
     }
@@ -169,12 +181,24 @@ export async function POST(req: NextRequest) {
 // Customer Portal endpoint for managing subscriptions
 export async function GET(req: NextRequest) {
   try {
-    // Get user session
-    const { data: { user } } = await supabase.auth.getUser();
+    // Get user session from Authorization header
+    const authHeader = req.headers.get('authorization');
 
-    if (!user) {
+    if (!authHeader || !authHeader.startsWith('Bearer ')) {
       return NextResponse.json(
-        { error: 'You must be logged in to manage your subscription' },
+        { error: 'Missing or invalid authorization header' },
+        { status: 401 }
+      );
+    }
+
+    const token = authHeader.replace('Bearer ', '');
+
+    // Validate token and get user
+    const { data: { user }, error: authError } = await supabase.auth.getUser(token);
+
+    if (authError || !user) {
+      return NextResponse.json(
+        { error: 'Invalid authentication token' },
         { status: 401 }
       );
     }

@@ -42,6 +42,12 @@ next-env.d.ts
 # Vercel
 .vercel
 
+# Stripe CLI
+stripe.exe
+stripe.zip
+stripe_new.zip
+*.exe
+
 # IDE and editor files
 .vscode/
 .idea/

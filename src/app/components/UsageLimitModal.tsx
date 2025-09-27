@@ -96,10 +96,18 @@ export function UsageLimitModal({ isOpen, onClose, remainingSeconds, user, userU
     setSelectedTier(tier);
 
     try {
+      // Get the current session to pass the access token
+      const { data: { session } } = await supabase.auth.getSession();
+
+      if (!session) {
+        throw new Error('Please sign in to subscribe to a plan');
+      }
+
       const response = await fetch('/api/subscription/checkout', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
+          'Authorization': `Bearer ${session.access_token}`,
         },
         body: JSON.stringify({ tier }),
       });
