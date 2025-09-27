@@ -515,9 +515,12 @@ function HomeContent() {
             // IMPORTANT: input tokens are CUMULATIVE (replace, don't sum)
             // These values represent the total context size at this point
             updated.textInput = inputDetails.text_tokens || 0;
-            updated.textInputCached = inputDetails.cached_tokens || 0;
             updated.audioInput = inputDetails.audio_tokens || 0;
-            updated.audioInputCached = inputDetails.audio_cached_tokens || 0;
+
+            // Cached tokens are a SUBSET of the above, not additional!
+            // Store them for billing info (80% cheaper) but DON'T add to total
+            updated.textInputCached = inputDetails.cached_tokens || 0;
+            updated.audioInputCached = 0; // Will be in cached_tokens_details if available
 
             // Output tokens are PER-RESPONSE (sum them)
             updated.textOutput = prev.textOutput + (outputDetails.text_tokens || 0);
@@ -533,9 +536,10 @@ function HomeContent() {
             updated.audioOutput = prev.audioOutput + usage.output_tokens;  // SUM
           }
 
-          // Calculate total: current input context + all outputs generated
-          updated.total = updated.textInput + updated.textInputCached + updated.textOutput +
-                         updated.audioInput + updated.audioInputCached + updated.audioOutput;
+          // Calculate total: text + audio for both input and output
+          // DON'T include cached tokens - they're already counted in text/audio tokens!
+          updated.total = updated.textInput + updated.audioInput +  // Input (cumulative)
+                         updated.textOutput + updated.audioOutput;  // Output (summed)
 
           // Save periodically (every 100 tokens) or when crossing threshold
           const prevThreshold = Math.floor((prev.total || 0) / 100);
