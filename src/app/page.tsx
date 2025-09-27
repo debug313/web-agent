@@ -131,9 +131,9 @@ function HomeContent() {
   // TIMING DISABLED: const [currentSessionSeconds, setCurrentSessionSeconds] = useState<number>(0);
   // TIMING DISABLED: const [sessionStartTime, setSessionStartTime] = useState<number | null>(null);
   const [showLimitModal, setShowLimitModal] = useState(false);
-  const [wasDisconnectedDueToInactivity, setWasDisconnectedDueToInactivity] = useState(false);
+  // INACTIVITY TIMEOUT DISABLED: const [wasDisconnectedDueToInactivity, setWasDisconnectedDueToInactivity] = useState(false);
   // TIMING DISABLED: const timerRef = useRef<NodeJS.Timeout | null>(null);
-  const inactivityTimerRef = useRef<NodeJS.Timeout | null>(null);
+  // INACTIVITY TIMEOUT DISABLED: const inactivityTimerRef = useRef<NodeJS.Timeout | null>(null);
   // TIMING DISABLED: const USAGE_LIMIT = USAGE_CONFIG.ANONYMOUS_LIMIT; // Configurable via environment
 
   // Token tracking state
@@ -369,7 +369,7 @@ function HomeContent() {
   }, [isConnected, sessionStartTime, usageSeconds, user, userUsage]);
   */
 
-  // Handle page visibility changes - disconnect after 30s of being hidden
+  /* INACTIVITY TIMEOUT DISABLED: Handle page visibility changes - disconnect after 30s of being hidden
   useEffect(() => {
     const handleVisibilityChange = () => {
       if (document.hidden && isConnected) {
@@ -437,6 +437,7 @@ function HomeContent() {
       }
     };
   }, [isConnected, user, userUsage]); // TIMING DISABLED: removed sessionStartTime, usageSeconds from dependencies
+  */
 
   useEffect(() => {
     session.current = new RealtimeSession(agent, {
@@ -511,20 +512,28 @@ function HomeContent() {
             const inputDetails = usage.input_token_details || {};
             const outputDetails = usage.output_token_details || {};
 
-            updated.textInput = prev.textInput + (inputDetails.text_tokens || 0);
-            updated.textInputCached = prev.textInputCached + (inputDetails.cached_tokens || 0);
+            // IMPORTANT: input tokens are CUMULATIVE (replace, don't sum)
+            // These values represent the total context size at this point
+            updated.textInput = inputDetails.text_tokens || 0;
+            updated.textInputCached = inputDetails.cached_tokens || 0;
+            updated.audioInput = inputDetails.audio_tokens || 0;
+            updated.audioInputCached = inputDetails.audio_cached_tokens || 0;
+
+            // Output tokens are PER-RESPONSE (sum them)
             updated.textOutput = prev.textOutput + (outputDetails.text_tokens || 0);
-            updated.audioInput = prev.audioInput + (inputDetails.audio_tokens || 0);
-            updated.audioInputCached = prev.audioInputCached + (inputDetails.audio_cached_tokens || 0);
             updated.audioOutput = prev.audioOutput + (outputDetails.audio_tokens || 0);
           }
           // Fallback to simple totals if details aren't available
           else if (usage.input_tokens !== undefined && usage.output_tokens !== undefined) {
             // For voice chat, attribute all tokens to audio
-            updated.audioInput = prev.audioInput + usage.input_tokens;
-            updated.audioOutput = prev.audioOutput + usage.output_tokens;
+            // IMPORTANT: input_tokens is CUMULATIVE - it's the total context size
+            updated.audioInput = usage.input_tokens;  // REPLACE, don't add
+
+            // output_tokens is PER-RESPONSE - sum all outputs
+            updated.audioOutput = prev.audioOutput + usage.output_tokens;  // SUM
           }
 
+          // Calculate total: current input context + all outputs generated
           updated.total = updated.textInput + updated.textInputCached + updated.textOutput +
                          updated.audioInput + updated.audioInputCached + updated.audioOutput;
 
@@ -742,7 +751,7 @@ function HomeContent() {
         setIsConnected(true);
         // TIMING DISABLED: setSessionStartTime(Date.now());
         // TIMING DISABLED: setUsageSeconds(currentUsage);
-        setWasDisconnectedDueToInactivity(false); // Clear inactivity message on new connection
+        // INACTIVITY TIMEOUT DISABLED: setWasDisconnectedDueToInactivity(false); // Clear inactivity message on new connection
         // TIMING DISABLED: setCurrentSessionSeconds(0);
         logServerEvent({
           type: 'connection_success'
@@ -799,7 +808,7 @@ function HomeContent() {
         onSendText={handleSendText}
       />
 
-      {/* Inactivity disconnect message */}
+      {/* INACTIVITY TIMEOUT DISABLED: Inactivity disconnect message
       {wasDisconnectedDueToInactivity && !isConnected && (
         <div className="fixed top-4 left-1/2 transform -translate-x-1/2 z-50 bg-yellow-900/90 text-yellow-100 px-6 py-3 rounded-lg shadow-lg border border-yellow-700 max-w-md text-center">
           <p className="text-sm font-medium">
@@ -816,6 +825,7 @@ function HomeContent() {
           </button>
         </div>
       )}
+      */}
 
       <div className="fixed bottom-4 right-4 z-50">
         <CameraCapture
