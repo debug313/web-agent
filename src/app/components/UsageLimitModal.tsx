@@ -25,16 +25,17 @@ export function UsageLimitModal({ isOpen, onClose, remainingSeconds, remainingTo
   const [selectedTier, setSelectedTier] = useState<'basic' | 'pro' | null>(null);
   const [showSubscriptionOptions, setShowSubscriptionOptions] = useState(false);
 
-  // Check if user has exhausted all free time and should see subscription options
+  // Check if user has exhausted all free tokens and should see subscription options
   useEffect(() => {
     if (user && userUsage) {
-      const hasExhaustedFreeTime = userUsage.seconds_used >= userUsage.total_seconds_granted;
+      // Check if user has exhausted their token allocation
+      const hasExhaustedFreeTokens = remainingTokens !== undefined && remainingTokens <= 0;
       const hasNoActiveSubscription = userUsage.subscription_status !== 'active';
-      setShowSubscriptionOptions(hasExhaustedFreeTime && hasNoActiveSubscription);
+      setShowSubscriptionOptions(hasExhaustedFreeTokens && hasNoActiveSubscription);
     } else {
       setShowSubscriptionOptions(false);
     }
-  }, [user, userUsage]);
+  }, [user, userUsage, remainingTokens]);
 
   if (!isOpen) return null;
 
@@ -148,7 +149,7 @@ export function UsageLimitModal({ isOpen, onClose, remainingSeconds, remainingTo
             </h2>
 
             <p className="text-[#a0a0a0] mb-6">
-              You've used all your free minutes. Subscribe to continue using the voice agent.
+              You've used all your free tokens. Subscribe to continue using the voice agent.
             </p>
 
             {/* Subscription Tiers */}
@@ -166,10 +167,10 @@ export function UsageLimitModal({ isOpen, onClose, remainingSeconds, remainingTo
                   </div>
                 </div>
                 <ul className="text-sm text-[#a0a0a0] space-y-1">
-                  <li>• 30 minutes per month</li>
+                  <li>• +1,000 additional tokens</li>
+                  <li>• 4,000 tokens total per month</li>
                   <li>• WebRTC voice chat</li>
-                  <li>• Phone calling</li>
-                  <li>• Web search</li>
+                  <li>• Phone calling & Web search</li>
                 </ul>
                 <Button
                   onClick={() => handleSubscriptionCheckout('basic')}
@@ -195,10 +196,10 @@ export function UsageLimitModal({ isOpen, onClose, remainingSeconds, remainingTo
                   <span className="bg-blue-500 text-white text-xs px-2 py-1 rounded">Popular</span>
                 </div>
                 <ul className="text-sm text-[#a0a0a0] space-y-1">
-                  <li>• 60 minutes per month</li>
+                  <li>• +1,500 additional tokens</li>
+                  <li>• 4,500 tokens total per month</li>
                   <li>• Everything in Basic</li>
                   <li>• Priority support</li>
-                  <li>• Advanced features</li>
                 </ul>
                 <Button
                   onClick={() => handleSubscriptionCheckout('pro')}
