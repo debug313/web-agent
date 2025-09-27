@@ -14,10 +14,10 @@ export const USAGE_CONFIG = {
   PRO_TIER_SECONDS: Number(process.env.NEXT_PUBLIC_PRO_SECONDS || 3600),     // 60 minutes
 
   // Token limits (for token-based tracking) - MVP testing values
-  ANONYMOUS_TOKEN_LIMIT: Number(process.env.NEXT_PUBLIC_ANONYMOUS_TOKEN_LIMIT || 2000),  // Testing: ~12 seconds equivalent
-  EMAIL_BONUS_TOKENS: Number(process.env.NEXT_PUBLIC_EMAIL_BONUS_TOKENS || 1000),       // Testing: Additional tokens after email
-  BASIC_TIER_TOKENS: Number(process.env.NEXT_PUBLIC_BASIC_TOKENS || 1000000), // 1M tokens
-  PRO_TIER_TOKENS: Number(process.env.NEXT_PUBLIC_PRO_TOKENS || 3000000),     // 3M tokens
+  ANONYMOUS_TOKEN_LIMIT: Number(process.env.NEXT_PUBLIC_ANONYMOUS_TOKEN_LIMIT || 2000),  // Initial anonymous limit
+  EMAIL_BONUS_TOKENS: Number(process.env.NEXT_PUBLIC_EMAIL_BONUS_TOKENS || 1000),       // +1000 after email (3000 total)
+  BASIC_TIER_TOKENS: Number(process.env.NEXT_PUBLIC_BASIC_TOKENS || 4000), // Basic: 3000 free + 1000 bonus = 4000 total
+  PRO_TIER_TOKENS: Number(process.env.NEXT_PUBLIC_PRO_TOKENS || 4500),     // Pro: 3000 free + 1500 bonus = 4500 total
 
   // Get total free tier seconds (anonymous + email bonus)
   get TOTAL_FREE_SECONDS() {
