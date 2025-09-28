@@ -113,7 +113,6 @@ function HomeContent() {
     updateTokenUsage,
     saveTokenUsage,
     checkTokenLimit,
-    getDisplayValues,
   } = useTokenTracking({ user, userUsage });
 
   const {
@@ -180,8 +179,6 @@ function HomeContent() {
       </div>
     );
   }
-
-  // const { displayText } = getDisplayValues(); // potential legacy - consider deleting after verifying it is unused
 
   return (
     <div className="relative">

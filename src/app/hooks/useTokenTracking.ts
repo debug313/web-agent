@@ -166,17 +166,6 @@ export function useTokenTracking({ user, userUsage }: UseTokenTrackingProps) {
   };
 
   // Get display values for UI
-  const getDisplayValues = () => {
-    const { currentTokens, tokenLimit, remainingTokens } = checkTokenLimit();
-
-    return {
-      currentTokens,
-      tokenLimit,
-      remainingTokens,
-      displayText: `${currentTokens}/${tokenLimit} tokens`,
-    };
-  };
-
   return {
     // State
     tokenUsage,
@@ -185,7 +174,6 @@ export function useTokenTracking({ user, userUsage }: UseTokenTrackingProps) {
     updateTokenUsage,
     saveTokenUsage,
     checkTokenLimit,
-    getDisplayValues,
 
     // Helpers
     setTokenUsage, // For direct updates if needed
