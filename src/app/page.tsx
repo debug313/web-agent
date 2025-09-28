@@ -21,7 +21,7 @@ import { CameraCapture } from '@/app/components/CameraCapture';
 import { UsageLimitModal } from '@/app/components/UsageLimitModal';
 import { TranscriptProvider } from '@/app/contexts/TranscriptContext';
 import { EventProvider } from '@/app/contexts/EventContext';
-import { USAGE_CONFIG } from '@/lib/config';
+import { USAGE_CONFIG, getUserTokenLimit } from '@/lib/config';
 import { useEvent } from '@/app/contexts/EventContext';
 import { useHandleSessionHistory } from '@/app/hooks/useHandleSessionHistory';
 import { supabase, type UserUsage } from '@/lib/supabase';
@@ -561,7 +561,7 @@ function HomeContent() {
           // Check token limits and disconnect if exceeded
           let tokenLimit = USAGE_CONFIG.ANONYMOUS_TOKEN_LIMIT;
           if (user && userUsage) {
-            tokenLimit = userUsage.total_tokens_granted || USAGE_CONFIG.TOTAL_FREE_TOKENS;
+            tokenLimit = getUserTokenLimit(userUsage.stripe_price_id);
           }
 
           if (updated.total >= tokenLimit) {
@@ -823,7 +823,7 @@ function HomeContent() {
       if (user && userUsage) {
         // Authenticated user - use token data from database
         currentTokens = tokenUsage.total;
-        tokenLimit = userUsage.total_tokens_granted || USAGE_CONFIG.TOTAL_FREE_TOKENS;
+        tokenLimit = getUserTokenLimit(userUsage.stripe_price_id);
       } else {
         // Anonymous user - use current session token usage
         currentTokens = tokenUsage.total;
@@ -952,7 +952,7 @@ function HomeContent() {
         // TIMING DISABLED: }
         remainingTokens={
           user && userUsage
-            ? (userUsage.total_tokens_granted || USAGE_CONFIG.TOTAL_FREE_TOKENS) - tokenUsage.total
+            ? getUserTokenLimit(userUsage.stripe_price_id) - tokenUsage.total
             : USAGE_CONFIG.ANONYMOUS_TOKEN_LIMIT - tokenUsage.total
         }
         user={user}
@@ -972,7 +972,7 @@ function HomeContent() {
           )}
           {' '}
           {tokenUsage.total}/
-          {user && userUsage ? (userUsage.total_tokens_granted || USAGE_CONFIG.TOTAL_FREE_TOKENS) : USAGE_CONFIG.ANONYMOUS_TOKEN_LIMIT} tokens
+          {user && userUsage ? getUserTokenLimit(userUsage.stripe_price_id) : USAGE_CONFIG.ANONYMOUS_TOKEN_LIMIT} tokens
           {isConnected && tokenUsage.total > 0 && (
             <span className="text-[#ececec] ml-2">
               (Session: {tokenUsage.total})

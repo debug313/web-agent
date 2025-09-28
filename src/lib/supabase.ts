@@ -33,6 +33,7 @@ export interface UserUsage {
   total_seconds_granted: number;
   subscription_status: 'free' | 'active' | 'cancelled';
   stripe_customer_id: string | null;
+  stripe_price_id: string | null;  // Added for tier identification
   created_at: string;
   updated_at: string;
   // Token tracking fields

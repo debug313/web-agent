@@ -122,6 +122,7 @@ export async function POST(req: NextRequest) {
           .update({
             subscription_status: 'active',
             stripe_customer_id: session.customer as string,
+            stripe_price_id: priceId,  // Store the price ID for tier identification
             total_seconds_granted: secondsGranted,
             total_tokens_granted: tokensGranted,
             updated_at: new Date().toISOString()
@@ -188,6 +189,7 @@ export async function POST(req: NextRequest) {
           .from('user_usage')
           .update({
             subscription_status: 'cancelled',
+            stripe_price_id: null,  // Clear the price ID when subscription is cancelled
             total_seconds_granted: USAGE_CONFIG.TOTAL_FREE_SECONDS, // Back to free tier
             total_tokens_granted: USAGE_CONFIG.TOTAL_FREE_TOKENS, // Back to free tier tokens
             updated_at: new Date().toISOString()
