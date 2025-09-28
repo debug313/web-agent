@@ -27,12 +27,21 @@ Browser <-> Next.js (Vercel) <-> OpenAI Realtime API
 ```
 
 Key components:
-- `src/app/page.tsx` - Main WebRTC session management
+- `src/app/page.tsx` - Main UI orchestrator (reduced from 1083 to 254 lines)
+- `src/app/hooks/useRealtimeSession.ts` - WebRTC session management and token tracking
+- `src/app/hooks/useTokenTracking.ts` - Token limits, usage tracking, and persistence
+- `src/app/hooks/useSubscription.ts` - Authentication and subscription state management
 - `src/app/api/stripe/webhook` - Subscription event processing
 - `src/lib/config.ts` - Token limits configuration (USAGE_CONFIG)
 - `services/twilio-bridge/` - Separate service for phone calls
 
 ## Critical Patterns
+
+### Hook-Based Architecture
+Core functionality split into three focused hooks for maintainability:
+- useRealtimeSession: WebRTC events, session lifecycle, token event handling
+- useTokenTracking: Token calculations, limit checking, database persistence
+- useSubscription: Auth state, user data loading, subscription management
 
 ### State Access in Event Handlers
 Long-lived WebRTC event handlers require refs to access current state:
@@ -156,7 +165,10 @@ ALL communications, code, and commits must use plain ASCII only. No emojis or sp
 
 ## Key Files for Context
 
-- `src/app/page.tsx` - Session management and token tracking
+- `src/app/page.tsx` - Main UI orchestrator (refactored to 254 lines)
+- `src/app/hooks/useRealtimeSession.ts` - WebRTC session and token event handling
+- `src/app/hooks/useTokenTracking.ts` - Token calculations and database persistence
+- `src/app/hooks/useSubscription.ts` - Authentication and subscription management
 - `src/lib/config.ts` - Token limits and tier configuration
 - `src/app/api/stripe/webhook/route.ts` - Subscription processing
 - `src/app/api/usage/update/route.ts` - Token usage persistence
