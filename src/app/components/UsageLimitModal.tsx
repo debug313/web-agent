@@ -31,21 +31,45 @@ export function UsageLimitModal({ isOpen, onClose, remainingSeconds, remainingTo
     if (user && userUsage) {
       const hasExhaustedTokens = remainingTokens !== undefined && remainingTokens <= 0;
 
-      // Determine tier from price ID
-      if (userUsage.stripe_price_id === process.env.NEXT_PUBLIC_STRIPE_BASIC_PRICE_ID) {
+      // Debug logging to understand tier detection
+      console.log('UsageLimitModal - Tier Detection Debug:', {
+        userEmail: user.email,
+        stripe_price_id: userUsage.stripe_price_id,
+        stripe_price_id_trimmed: userUsage.stripe_price_id?.trim(),
+        BASIC_PRICE_ID: process.env.NEXT_PUBLIC_STRIPE_BASIC_PRICE_ID,
+        BASIC_PRICE_ID_trimmed: process.env.NEXT_PUBLIC_STRIPE_BASIC_PRICE_ID?.trim(),
+        PRO_PRICE_ID: process.env.NEXT_PUBLIC_STRIPE_PRO_PRICE_ID,
+        PRO_PRICE_ID_trimmed: process.env.NEXT_PUBLIC_STRIPE_PRO_PRICE_ID?.trim(),
+        comparison_basic: userUsage.stripe_price_id?.trim() === process.env.NEXT_PUBLIC_STRIPE_BASIC_PRICE_ID?.trim(),
+        comparison_pro: userUsage.stripe_price_id?.trim() === process.env.NEXT_PUBLIC_STRIPE_PRO_PRICE_ID?.trim(),
+        hasExhaustedTokens,
+        remainingTokens
+      });
+
+      // Determine tier from price ID (using .trim() to handle env var whitespace)
+      if (userUsage.stripe_price_id?.trim() === process.env.NEXT_PUBLIC_STRIPE_BASIC_PRICE_ID?.trim()) {
+        console.log('Setting tier to BASIC');
         setUserTier('basic');
         // Basic users who hit limit should see Pro upgrade only
         setShowSubscriptionOptions(hasExhaustedTokens);
-      } else if (userUsage.stripe_price_id === process.env.NEXT_PUBLIC_STRIPE_PRO_PRICE_ID) {
+      } else if (userUsage.stripe_price_id?.trim() === process.env.NEXT_PUBLIC_STRIPE_PRO_PRICE_ID?.trim()) {
+        console.log('Setting tier to PRO');
         setUserTier('pro');
         // Pro users who hit limit see "coming soon" message
         setShowSubscriptionOptions(hasExhaustedTokens);
       } else {
+        console.log('Setting tier to FREE');
         setUserTier('free');
         // Free users who hit limit see both subscription options
         setShowSubscriptionOptions(hasExhaustedTokens);
       }
     } else {
+      console.log('UsageLimitModal - No user or userUsage:', {
+        hasUser: !!user,
+        hasUserUsage: !!userUsage,
+        userEmail: user?.email,
+        userUsageData: userUsage
+      });
       setShowSubscriptionOptions(false);
       setUserTier('free');
     }
@@ -202,7 +226,7 @@ export function UsageLimitModal({ isOpen, onClose, remainingSeconds, remainingTo
                   Pro Limit Reached
                 </h2>
                 <p className="text-[#a0a0a0] mb-6">
-                  You've reached your Pro tier limit. Pay-as-you-go pricing is coming soon!
+                  You&apos;ve reached your Pro tier limit. Pay-as-you-go pricing is coming soon!
                 </p>
                 <div className="p-4 bg-blue-900/20 border border-blue-900/30 rounded-lg mb-6">
                   <p className="text-sm text-blue-400">
@@ -225,7 +249,7 @@ export function UsageLimitModal({ isOpen, onClose, remainingSeconds, remainingTo
                   Upgrade to Pro
                 </h2>
                 <p className="text-[#a0a0a0] mb-6">
-                  You've reached your Basic tier limit. Upgrade to Pro for more tokens!
+                  You&apos;ve reached your Basic tier limit. Upgrade to Pro for more tokens!
                 </p>
                 {/* Pro Plan Only */}
                 <div className="border border-blue-500 bg-blue-500/10 rounded-lg p-4 mb-6">
@@ -270,7 +294,7 @@ export function UsageLimitModal({ isOpen, onClose, remainingSeconds, remainingTo
                   Choose Your Plan
                 </h2>
                 <p className="text-[#a0a0a0] mb-6">
-                  You've used all your free tokens. Subscribe to continue using the voice agent.
+                  You&apos;ve used all your free tokens. Subscribe to continue using the voice agent.
                 </p>
                 {/* Subscription Tiers */}
                 <div className="space-y-4 mb-6">
@@ -376,7 +400,7 @@ export function UsageLimitModal({ isOpen, onClose, remainingSeconds, remainingTo
 
             {remainingTokens !== undefined && remainingTokens <= 0 && (
               <p className="text-sm text-[#a0a0a0] mb-4">
-                You've reached the free trial limit
+                You&apos;ve reached the free trial limit
               </p>
             )}
 
@@ -418,7 +442,7 @@ export function UsageLimitModal({ isOpen, onClose, remainingSeconds, remainingTo
               {/* Info - Dynamic based on user status */}
               <div className="p-3 bg-[#1a1a1a] rounded-lg">
                 <p className="text-xs text-[#a0a0a0] text-center">
-                  We'll send you a sign-in link. Click it to authenticate this device.
+                  We&apos;ll send you a sign-in link. Click it to authenticate this device.
                 </p>
               </div>
 
@@ -440,8 +464,8 @@ export function UsageLimitModal({ isOpen, onClose, remainingSeconds, remainingTo
 
             <p className="text-[#a0a0a0] mb-6">
               {isReturningUser
-                ? <>We've sent a sign-in link to <strong className="text-[#ececec]">{email}</strong>. Click it to sign in on this device.</>
-                : <>We've sent a verification link to <strong className="text-[#ececec]">{email}</strong></>}
+                ? <>We&apos;ve sent a sign-in link to <strong className="text-[#ececec]">{email}</strong>. Click it to sign in on this device.</>
+                : <>We&apos;ve sent a verification link to <strong className="text-[#ececec]">{email}</strong></>}
             </p>
 
             <div className="space-y-4">

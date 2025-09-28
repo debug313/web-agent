@@ -28,7 +28,7 @@ export async function POST(req: NextRequest) {
 
     // If we have a userId, update the database
     if (userId) {
-      const { data, error } = await supabase
+      const { error } = await supabase
         .from('user_usage')
         .update({
           text_input_tokens: tokenUsage.textInput || 0,

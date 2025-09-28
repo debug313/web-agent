@@ -28,29 +28,33 @@ export async function POST(req: NextRequest) {
   }
 }
 
-async function structuredResponse(openai: OpenAI, body: any) {
+async function structuredResponse(openai: OpenAI, body: Record<string, unknown>) {
   try {
+    // Using 'as any' for OpenAI SDK compatibility - SDK types are not exported
     const response = await openai.responses.parse({
-      ...(body as any),
+      ...body,
       stream: false,
-    });
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    } as any);
 
     return NextResponse.json(response);
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error('responses proxy error', err);
     return NextResponse.json({ error: 'failed' }, { status: 500 });
   }
 }
 
-async function textResponse(openai: OpenAI, body: any) {
+async function textResponse(openai: OpenAI, body: Record<string, unknown>) {
   try {
+    // Using 'as any' for OpenAI SDK compatibility - SDK types are not exported
     const response = await openai.responses.create({
-      ...(body as any),
+      ...body,
       stream: false,
-    });
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    } as any);
 
     return NextResponse.json(response);
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error('responses proxy error', err);
     return NextResponse.json({ error: 'failed' }, { status: 500 });
   }

@@ -25,7 +25,7 @@ export function useCamera() {
       }
       video.srcObject = stream;
       // Ensure inline playback on iOS Safari
-      (video as any).playsInline = true;
+      video.playsInline = true;
       // Autoplay
       await video.play().catch(async () => {
         // Wait for metadata before play on some browsers

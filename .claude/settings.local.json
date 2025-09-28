@@ -31,7 +31,14 @@
       "mcp__supabase__apply_migration",
       "Bash(npm run lint)",
       "Bash(npx vercel env:*)",
-      "Bash(stripe subscriptions list:*)"
+      "Bash(stripe subscriptions list:*)",
+      "Bash(git commit:*)",
+      "mcp__supabase__search_docs",
+      "Bash(git reset:*)",
+      "Bash(git checkout:*)",
+      "Bash(bash:*)",
+      "Bash(npx vercel list:*)",
+      "Bash(npx tsc:*)"
     ]
   },
   "enabledMcpjsonServers": [

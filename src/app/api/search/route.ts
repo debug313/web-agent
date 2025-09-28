@@ -13,10 +13,22 @@ const searchSchema = z.object({
   maxResults: z.number().int().min(1).max(10).default(5).optional()
 });
 
+// Tavily API interfaces
+interface TavilyResult {
+  title?: string;
+  url: string;
+  content?: string;
+  snippet?: string;
+}
+
+interface TavilyResponse {
+  results?: TavilyResult[];
+}
+
 /**
  * Normalize Tavily results to our BusinessSearchResult format
  */
-function normalizeTavilyResults(tavilyResults: any[]): BusinessSearchResult[] {
+function normalizeTavilyResults(tavilyResults: TavilyResult[]): BusinessSearchResult[] {
   return tavilyResults.map(result => {
     // Extract phone number from content if present
     const phoneMatch = result.content?.match(/\+?1?\s*\(?([0-9]{3})\)?[-.\s]?([0-9]{3})[-.\s]?([0-9]{4})/);
@@ -48,7 +60,7 @@ async function searchWithTavily(
     location?: string;
     maxResults: number;
   }
-): Promise<any> {
+): Promise<TavilyResponse> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 10000); // 10 second timeout
 
@@ -108,8 +120,8 @@ async function searchWithTavily(
 
     return await response.json();
 
-  } catch (error: any) {
-    if (error.name === 'AbortError') {
+  } catch (error: unknown) {
+    if (error instanceof Error && error.name === 'AbortError') {
       throw new Error('Search request timed out');
     }
     throw error;
@@ -217,8 +229,9 @@ export async function POST(req: NextRequest) {
             { status: 500 }
           );
       }
-    } catch (searchError: any) {
-      console.error('Search provider error:', searchError.message);
+    } catch (searchError: unknown) {
+      const errorMessage = searchError instanceof Error ? searchError.message : 'Unknown error';
+      console.error('Search provider error:', errorMessage);
       // Don't expose internal errors to client
       return NextResponse.json(
         { error: 'Search failed. Please try again.' },

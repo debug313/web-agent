@@ -3,6 +3,16 @@
 import { useRef } from "react";
 import { useTranscript } from "@/app/contexts/TranscriptContext";
 import { useEvent } from "@/app/contexts/EventContext";
+import { RealtimeItem } from '@openai/agents/realtime';
+
+// Type for message content arrays
+type MessageContent = {
+  type: 'input_text' | 'output_text' | 'input_audio' | 'output_audio' | 'function_call';
+  text?: string;
+  transcript?: string;
+  name?: string;
+  arguments?: string;
+};
 
 export function useHandleSessionHistory() {
   const {
@@ -17,7 +27,7 @@ export function useHandleSessionHistory() {
 
   /* ----------------------- helpers ------------------------- */
 
-  const extractMessageText = (content: any[] = []): string => {
+  const extractMessageText = (content: MessageContent[] = []): string => {
     if (!Array.isArray(content)) return "";
 
     return content
@@ -37,12 +47,12 @@ export function useHandleSessionHistory() {
       .join("\n");
   };
 
-  const extractFunctionCallByName = (name: string, content: any[] = []): any => {
+  const extractFunctionCallByName = (name: string, content: MessageContent[] = []): MessageContent | undefined => {
     if (!Array.isArray(content)) return undefined;
-    return content.find((c: any) => c.type === 'function_call' && c.name === name);
+    return content.find((c) => c.type === 'function_call' && c.name === name);
   };
 
-  const maybeParseJson = (val: any) => {
+  const maybeParseJson = (val: unknown) => {
     if (typeof val === 'string') {
       try {
         return JSON.parse(val);
@@ -54,7 +64,7 @@ export function useHandleSessionHistory() {
     return val;
   };
 
-  const extractLastAssistantMessage = (history: any[] = []): any => {
+  const extractLastAssistantMessage = (history: RealtimeItem[] = []): RealtimeItem | undefined => {
     if (!Array.isArray(history)) return undefined;
     // Iterate backwards without mutating the array
     for (let i = history.length - 1; i >= 0; i--) {
@@ -66,11 +76,15 @@ export function useHandleSessionHistory() {
     return undefined;
   };
 
-  const extractModeration = (obj: any) => {
-    if ('moderationCategory' in obj) return obj;
-    if ('outputInfo' in obj) return extractModeration(obj.outputInfo);
-    if ('output' in obj) return extractModeration(obj.output);
-    if ('result' in obj) return extractModeration(obj.result);
+  const extractModeration = (obj: unknown): unknown => {
+    const o = obj as Record<string, unknown>;
+    if (o && typeof o === 'object') {
+      if ('moderationCategory' in o) return o;
+      if ('outputInfo' in o) return extractModeration(o.outputInfo);
+      if ('output' in o) return extractModeration(o.output);
+      if ('result' in o) return extractModeration(o.result);
+    }
+    return undefined;
   };
 
   // Temporary helper until the guardrail_tripped event includes the itemId in the next version of the SDK
@@ -80,31 +94,36 @@ export function useHandleSessionHistory() {
 
   /* ----------------------- event handlers ------------------------- */
 
-  function handleAgentToolStart(details: any, _agent: any, functionCall: any) {
-    const lastFunctionCall = extractFunctionCallByName(functionCall.name, details?.context?.history);
+  function handleAgentToolStart(details: unknown, _agent: unknown, functionCall: unknown) {
+    const fc = functionCall as { name?: string };
+    const d = details as { context?: { history?: MessageContent[] } };
+    const lastFunctionCall = extractFunctionCallByName(fc.name || '', d?.context?.history || []);
     const function_name = lastFunctionCall?.name;
     const function_args = lastFunctionCall?.arguments;
 
     addTranscriptBreadcrumb(
       `function call: ${function_name}`,
-      function_args
-    );    
+      function_args ? JSON.parse(function_args) : undefined
+    );
   }
-  function handleAgentToolEnd(details: any, _agent: any, _functionCall: any, result: any) {
-    const lastFunctionCall = extractFunctionCallByName(_functionCall.name, details?.context?.history);
+  function handleAgentToolEnd(details: unknown, _agent: unknown, _functionCall: unknown, result: unknown) {
+    const fc = _functionCall as { name?: string };
+    const d = details as { context?: { history?: MessageContent[] } };
+    const lastFunctionCall = extractFunctionCallByName(fc.name || '', d?.context?.history || []);
     addTranscriptBreadcrumb(
       `function call result: ${lastFunctionCall?.name}`,
       maybeParseJson(result)
     );
   }
 
-  function handleHistoryAdded(item: any) {
+  function handleHistoryAdded(item: RealtimeItem) {
     if (!item || item.type !== 'message') return;
 
-    const { itemId, role, content = [] } = item;
+    const messageItem = item as { itemId?: string; role?: string; content?: MessageContent[] };
+    const { itemId, role, content = [] } = messageItem;
     if (itemId && role) {
       const isUser = role === "user";
-      let text = extractMessageText(content);
+      let text = extractMessageText(content as MessageContent[]);
 
       if (isUser && !text) {
         text = "[Transcribing...]";
@@ -117,41 +136,44 @@ export function useHandleSessionHistory() {
         const failureDetails = JSON.parse(guardrailMessage);
         addTranscriptBreadcrumb('Output Guardrail Active', { details: failureDetails });
       } else {
-        addTranscriptMessage(itemId, role, text);
+        addTranscriptMessage(itemId, role as "user" | "assistant", text);
       }
     }
   }
 
-  function handleHistoryUpdated(items: any[]) {
-    items.forEach((item: any) => {
+  function handleHistoryUpdated(items: RealtimeItem[]) {
+    items.forEach((item) => {
       if (!item || item.type !== 'message') return;
 
-      const { itemId, content = [] } = item;
+      const messageItem = item as { itemId?: string; content?: MessageContent[] };
+      const { itemId, content = [] } = messageItem;
 
-      const text = extractMessageText(content);
+      const text = extractMessageText(content as MessageContent[]);
 
       if (text) {
-        updateTranscriptMessage(itemId, text, false);
+        updateTranscriptMessage(itemId || '', text, false);
       }
     });
   }
 
-  function handleTranscriptionDelta(item: any) {
-    const itemId = item.item_id;
-    const deltaText = item.delta || "";
+  function handleTranscriptionDelta(item: RealtimeItem) {
+    const transcriptItem = item as { item_id?: string; delta?: string };
+    const itemId = transcriptItem.item_id;
+    const deltaText = transcriptItem.delta || "";
     if (itemId) {
       updateTranscriptMessage(itemId, deltaText, true);
     }
   }
 
-  function handleTranscriptionCompleted(item: any) {
-    // History updates don't reliably end in a completed item, 
+  function handleTranscriptionCompleted(item: RealtimeItem) {
+    // History updates don't reliably end in a completed item,
     // so we need to handle finishing up when the transcription is completed.
-    const itemId = item.item_id;
+    const transcriptData = item as { item_id?: string; transcript?: string };
+    const itemId = transcriptData.item_id;
     const finalTranscript =
-        !item.transcript || item.transcript === "\n"
+        !transcriptData.transcript || transcriptData.transcript === "\n"
         ? "[inaudible]"
-        : item.transcript;
+        : transcriptData.transcript;
     if (itemId) {
       updateTranscriptMessage(itemId, finalTranscript, false);
       // Use the ref to get the latest transcriptItems
@@ -171,22 +193,26 @@ export function useHandleSessionHistory() {
     }
   }
 
-  function handleGuardrailTripped(details: any, _agent: any, guardrail: any) {
-    const moderation = extractModeration(guardrail.result.output.outputInfo);
+  function handleGuardrailTripped(details: unknown, _agent: unknown, guardrail: unknown) {
+    const g = guardrail as { result?: { output?: { outputInfo?: unknown } } };
+    const moderation = extractModeration(g?.result?.output?.outputInfo);
     logServerEvent({ type: 'guardrail_tripped', payload: moderation });
 
     // find the last assistant message in details.context.history
-    const lastAssistant = extractLastAssistantMessage(details?.context?.history);
+    const d = details as { context?: { history?: RealtimeItem[] } };
+    const lastAssistant = extractLastAssistantMessage(d?.context?.history || []);
 
     if (lastAssistant && moderation) {
-      const category = moderation.moderationCategory ?? 'NONE';
-      const rationale = moderation.moderationRationale ?? '';
-      const offendingText: string | undefined = moderation?.testText;
+      const mod = moderation as { moderationCategory?: string; moderationRationale?: string; testText?: string };
+      const category = mod.moderationCategory ?? 'NONE';
+      const rationale = mod.moderationRationale ?? '';
+      const offendingText: string | undefined = mod?.testText;
 
-      updateTranscriptItem(lastAssistant.itemId, {
+      const messageItem = lastAssistant as { itemId?: string };
+      updateTranscriptItem(messageItem.itemId || '', {
         guardrailResult: {
           status: 'DONE',
-          category,
+          category: category as "OFFENSIVE" | "OFF_BRAND" | "VIOLENCE" | "NONE",
           rationale,
           testText: offendingText,
         },

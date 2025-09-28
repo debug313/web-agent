@@ -48,7 +48,7 @@ export interface AgentConfig {
   tools: Tool[];
   toolLogic?: Record<
     string,
-    (args: any, transcriptLogsFiltered: TranscriptItem[], addTranscriptBreadcrumb?: (title: string, data?: any) => void) => Promise<any> | any
+    (args: unknown, transcriptLogsFiltered: TranscriptItem[], addTranscriptBreadcrumb?: (title: string, data?: unknown) => void) => Promise<unknown> | unknown
   >;
   // addTranscriptBreadcrumb is a param in case we want to add additional breadcrumbs, e.g. for nested tool calls from a supervisor agent.
   downstreamAgents?:
@@ -70,7 +70,7 @@ export interface TranscriptItem {
   type: "MESSAGE" | "BREADCRUMB";
   role?: "user" | "assistant";
   title?: string;
-  data?: Record<string, any>;
+  data?: Record<string, unknown>;
   expanded: boolean;
   timestamp: string;
   createdAtMs: number;
@@ -84,7 +84,7 @@ export interface Log {
   timestamp: string;
   direction: string;
   eventName: string;
-  data: any;
+  data: unknown;
   expanded: boolean;
   type: string;
 }
@@ -117,14 +117,14 @@ export interface ServerEvent {
       id: string;
       type?: string;
       name?: string;
-      arguments?: any;
+      arguments?: unknown;
       call_id?: string;
       role: string;
-      content?: any;
+      content?: unknown;
     }[];
-    metadata: Record<string, any>;
+    metadata: Record<string, unknown>;
     status_details?: {
-      error?: any;
+      error?: unknown;
     };
   };
 }
@@ -135,7 +135,7 @@ export interface LoggedEvent {
   expanded: boolean;
   timestamp: string;
   eventName: string;
-  eventData: Record<string, any>; // can have arbitrary objects logged
+  eventData: Record<string, unknown>; // can have arbitrary objects logged
 }
 
 // Update the GuardrailOutputZod schema to use the shared ModerationCategoryZod
