@@ -14,7 +14,7 @@ export interface CallContext {
 
   // Optional business context
   businessName?: string;
-  webSearchResults?: any;        // Previous research from web tools
+  webSearchResults?: unknown;    // Previous research from web tools
 
   // Caller identity
   callerName?: string;           // Name of person on whose behalf we're calling

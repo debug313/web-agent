@@ -47,9 +47,19 @@ function Events({ isExpanded }: EventsProps) {
           <div>
             {loggedEvents.map((log, idx) => {
               const arrowInfo = getDirectionArrow(log.direction);
+              // Safely check for nested error property
+              const hasResponseError = (() => {
+                const response = log.eventData?.response;
+                if (response && typeof response === 'object' && 'status_details' in response) {
+                  const statusDetails = (response as Record<string, unknown>).status_details;
+                  if (statusDetails && typeof statusDetails === 'object' && 'error' in statusDetails) {
+                    return (statusDetails as Record<string, unknown>).error != null;
+                  }
+                }
+                return false;
+              })();
               const isError =
-                log.eventName.toLowerCase().includes("error") ||
-                log.eventData?.response?.status_details?.error != null;
+                log.eventName.toLowerCase().includes("error") || hasResponseError;
 
               return (
                 <div

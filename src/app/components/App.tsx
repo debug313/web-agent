@@ -16,6 +16,8 @@ export type AppProps = {
   toggleMute: () => void;
   connect: () => void;
   history?: RealtimeItem[];
+  // Using 'any' to match OpenAI SDK pattern - guardrail metadata varies by implementation
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   outputGuardrailResult?: OutputGuardrailTripwireTriggered<any> | null;
   events: TransportEvent[];
   mcpTools?: string[];

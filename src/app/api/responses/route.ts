@@ -30,9 +30,11 @@ export async function POST(req: NextRequest) {
 
 async function structuredResponse(openai: OpenAI, body: Record<string, unknown>) {
   try {
+    // Using 'as any' for OpenAI SDK compatibility - SDK types are not exported
     const response = await openai.responses.parse({
       ...body,
       stream: false,
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
     } as any);
 
     return NextResponse.json(response);
@@ -44,9 +46,11 @@ async function structuredResponse(openai: OpenAI, body: Record<string, unknown>)
 
 async function textResponse(openai: OpenAI, body: Record<string, unknown>) {
   try {
+    // Using 'as any' for OpenAI SDK compatibility - SDK types are not exported
     const response = await openai.responses.create({
       ...body,
       stream: false,
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
     } as any);
 
     return NextResponse.json(response);
