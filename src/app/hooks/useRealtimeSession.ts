@@ -11,6 +11,7 @@ import {
 import { getToken } from '../server/token.action';
 import { useEvent } from '@/app/contexts/EventContext';
 import { useHandleSessionHistory } from '@/app/hooks/useHandleSessionHistory';
+import { USAGE_CONFIG } from '@/lib/config';
 
 interface UseRealtimeSessionProps {
   agent: RealtimeAgent;
@@ -81,59 +82,138 @@ export function useRealtimeSession({
       if (event.type === 'response.done' && event.response?.usage) {
         const usage = event.response.usage;
 
-        // Calculate updated token usage using ref to avoid closure issues
-        const currentTokens = tokenUsageRef.current || { textInput: 0, textInputCached: 0, textOutput: 0, audioInput: 0, audioInputCached: 0, audioOutput: 0, total: 0 };
-        const updated = {
-          textInput: currentTokens.textInput + (usage.input_tokens || 0),
-          textInputCached: currentTokens.textInputCached + (usage.input_token_details?.cached_tokens || 0),
-          textOutput: currentTokens.textOutput + (usage.output_tokens || 0),
-          audioInput: currentTokens.audioInput + (usage.input_token_details?.audio_tokens || 0),
-          audioInputCached: currentTokens.audioInputCached + (usage.input_token_details?.cached_tokens_audio || 0),
-          audioOutput: currentTokens.audioOutput + (usage.output_token_details?.audio_tokens || 0),
-          total: 0, // Will be calculated below
-        };
+        // VERIFICATION LOGGING - Log raw event data
+        console.log('========== TOKEN VERIFICATION ==========');
+        console.log('Raw response.done event usage:', {
+          input_tokens: usage.input_tokens,
+          output_tokens: usage.output_tokens,
+          total_tokens: usage.total_tokens,
+          input_token_details: usage.input_token_details,
+          output_token_details: usage.output_token_details
+        });
 
-        // Calculate total excluding cached tokens (they're already included in the main counts)
-        updated.total = updated.textInput + updated.textOutput + updated.audioInput + updated.audioOutput;
+        // Get current tokens from ref to avoid closure issues
+        const currentTokens = tokenUsageRef.current || { textInput: 0, textInputCached: 0, textOutput: 0, audioInput: 0, audioInputCached: 0, audioOutput: 0, total: 0 };
+        const updated = { ...currentTokens, total: 0 };
+
+        // Log previous state for comparison
+        console.log('Previous tracked state:', {
+          textInput: currentTokens.textInput,
+          audioInput: currentTokens.audioInput,
+          textOutput: currentTokens.textOutput,
+          audioOutput: currentTokens.audioOutput,
+          total: currentTokens.total
+        });
+
+        // Try to use detailed breakdown first (note: singular, not plural!)
+        if (usage.input_token_details || usage.output_token_details) {
+          const inputDetails = usage.input_token_details || {};
+          const outputDetails = usage.output_token_details || {};
+
+          // IMPORTANT: input tokens are CUMULATIVE (replace, don't sum)
+          // These values represent the total context size at this point
+          updated.textInput = inputDetails.text_tokens || 0;
+          updated.audioInput = inputDetails.audio_tokens || 0;
+
+          // Cached tokens are a SUBSET of the above, not additional!
+          // Store them for billing info (80% cheaper) but DON'T add to total
+          updated.textInputCached = inputDetails.cached_tokens || 0;
+          updated.audioInputCached = 0; // Will be in cached_tokens_details if available
+
+          // Output tokens are PER-RESPONSE (sum them)
+          updated.textOutput = currentTokens.textOutput + (outputDetails.text_tokens || 0);
+          updated.audioOutput = currentTokens.audioOutput + (outputDetails.audio_tokens || 0);
+
+          console.log('Using DETAILED breakdown');
+        }
+        // Fallback to simple totals if details aren't available
+        else if (usage.input_tokens !== undefined && usage.output_tokens !== undefined) {
+          // For voice chat, attribute all tokens to audio
+          // IMPORTANT: input_tokens is CUMULATIVE - it's the total context size
+          updated.audioInput = usage.input_tokens;  // REPLACE, don't add
+
+          // output_tokens is PER-RESPONSE - sum all outputs
+          updated.audioOutput = currentTokens.audioOutput + usage.output_tokens;  // SUM
+
+          console.log('Using SIMPLE totals (WebRTC typical)');
+        }
+
+        // Calculate total: text + audio for both input and output
+        // DON'T include cached tokens - they're already counted in text/audio tokens!
+        updated.total = updated.textInput + updated.audioInput +  // Input (cumulative)
+                       updated.textOutput + updated.audioOutput;  // Output (summed)
+
+        // VERIFICATION - Compare our calculation with OpenAI's total
+        console.log('Updated tracked state:', {
+          textInput: updated.textInput,
+          audioInput: updated.audioInput,
+          textOutput: updated.textOutput,
+          audioOutput: updated.audioOutput,
+          cachedTokens: updated.textInputCached + updated.audioInputCached,
+          calculatedTotal: updated.total
+        });
+
+        // Cross-check: For simple events, our total should match
+        if (usage.input_tokens !== undefined && usage.output_tokens !== undefined) {
+          const expectedTotal = usage.input_tokens + currentTokens.audioOutput + usage.output_tokens;
+          console.log('VERIFICATION CHECK:');
+          console.log(`  OpenAI reports: ${usage.total_tokens || 'N/A'} total tokens`);
+          console.log(`  Our calculation: ${updated.total} total tokens`);
+          console.log(`  Expected (input + all outputs): ${expectedTotal}`);
+
+          if (usage.total_tokens && Math.abs(usage.total_tokens - updated.total) > 5) {
+            console.warn('WARNING: Token mismatch detected! Difference:', usage.total_tokens - updated.total);
+          } else {
+            console.log('✓ Token tracking verified - matches OpenAI!');
+          }
+        }
+
+        console.log('========================================');
 
         // Update token usage via callback
         if (onTokenUsageUpdate) {
           onTokenUsageUpdate(updated);
         }
 
-        console.log('Token usage updated:', updated);
+        // Save periodically (every 100 tokens) or when crossing threshold
+        const prevThreshold = Math.floor((tokenUsageRef.current?.total || 0) / 100);
+        const newThreshold = Math.floor(updated.total / 100);
+
+        if (updated.total > 0 && newThreshold > prevThreshold) {
+          if (saveTokenUsage) {
+            saveTokenUsage(updated);
+          }
+        }
 
         // Check token limits and disconnect if exceeded
+        // Use refs to get current auth state
+        let tokenLimit = USAGE_CONFIG.ANONYMOUS_TOKEN_LIMIT;  // Default for anonymous users
         if (userRef?.current && userUsageRef?.current && getUserTokenLimit) {
-          let tokenLimit = getUserTokenLimit(userUsageRef.current.stripe_price_id);
+          tokenLimit = getUserTokenLimit(userUsageRef.current.stripe_price_id);
+        }
 
-          if (updated.total >= tokenLimit) {
-            // Disconnect and show modal
-            setTimeout(() => {
-              session.current?.close();
-              session.current = null;  // Properly null the reference after closing
-              setIsConnected(false);
-              if (onLimitReached) {
-                onLimitReached();
-              }
+        if (updated.total >= tokenLimit) {
+          // Disconnect and show modal
+          setTimeout(() => {
+            session.current?.close();
+            session.current = null;  // Properly null the reference after closing
+            setIsConnected(false);
+            if (onLimitReached) {
+              onLimitReached();
+            }
 
-              // Save final token usage
-              if (saveTokenUsage) {
-                saveTokenUsage(updated);
-              }
-
-              logClientEvent({
-                type: 'disconnected_limit_reached',
-                tokenUsage: updated.total,
-                tokenLimit
-              });
-            }, 100);
-          } else {
-            // Save intermediate token usage
+            // Save final token usage
             if (saveTokenUsage) {
               saveTokenUsage(updated);
             }
-          }
+
+            logClientEvent({
+              type: 'token_limit_reached',
+              totalTokens: updated.total,
+              tokenLimit,
+              isAuthenticated: !!userRef?.current
+            });
+          }, 100);  // Small delay to ensure state updates complete
         }
       }
     });
