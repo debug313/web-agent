@@ -187,9 +187,9 @@ export function useSubscription({ tokenUsage, onUserUsageUpdate }: UseSubscripti
     userUsageRef,
 
     // Actions
-    checkAuthAndLoadUsage,
+    checkAuthAndLoadUsage, // TODO: Future cleanup - not used externally, could be made internal
 
     // For debugging
-    refreshSubscriptionData: checkAuthAndLoadUsage,
+    refreshSubscriptionData: checkAuthAndLoadUsage, // TODO: Future cleanup - duplicate export, not used externally
   };
 }
