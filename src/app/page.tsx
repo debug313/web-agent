@@ -454,53 +454,12 @@ function HomeContent() {
         },
       },
     });
-    session.current.on('transport_event', (event) => {
+    session.current.on('transport_event', (event: any) => {
       setEvents((events) => [...events, event]);
       // Log to EventContext as well
       logServerEvent(event as Record<string, any>);
-    });
-    session.current.on('mcp_tools_changed', (tools) => {
-      setMcpTools(tools.map((t) => t.name));
-      logServerEvent({ type: 'mcp_tools_changed', tools: tools.map(t => ({ name: t.name, description: t.description })) });
-    });
-    session.current.on(
-      'guardrail_tripped',
-      (_context, _agent, guardrailError) => {
-        setOutputGuardrailResult(guardrailError);
-        sessionHistoryHandlers.current.handleGuardrailTripped(_context, _agent, guardrailError);
-      },
-    );
-    session.current.on('history_updated', (history) => {
-      setHistory(history);
-      sessionHistoryHandlers.current.handleHistoryUpdated(history);
-      // Log each history item to EventContext
-      if (Array.isArray(history)) {
-        history.forEach(item => logHistoryItem(item));
-      }
-    });
 
-    // Wire up additional session history handlers
-    session.current.on('history_added', sessionHistoryHandlers.current.handleHistoryAdded);
-    session.current.on('agent_tool_start', sessionHistoryHandlers.current.handleAgentToolStart);
-    session.current.on('agent_tool_end', sessionHistoryHandlers.current.handleAgentToolEnd);
-    // Note: transcription_delta and transcription_completed might be WebSocket-specific events
-    // Commenting out for WebRTC until we can verify the correct event names
-    // session.current.on('transcription_delta', sessionHistoryHandlers.current.handleTranscriptionDelta);
-    // session.current.on('transcription_completed', sessionHistoryHandlers.current.handleTranscriptionCompleted);
-
-    // Add missing event handlers
-    session.current.on('error', (error) => {
-      console.error('Session error:', error);
-      logServerEvent({ type: 'error', error: error instanceof Error ? error.message : String(error) });
-    });
-
-    session.current.on('audio_interrupted', () => {
-      logServerEvent({ type: 'audio_interrupted' });
-    });
-
-    // Token usage tracking via transport events (same as Twilio bridge)
-    session.current.on('transport_event', (event: any) => {
-      // Extract usage from response.done events
+      // Handle token usage tracking (moved here from duplicate listener below)
       if (event.type === 'response.done' && event.response?.usage) {
         const usage = event.response.usage;
 
@@ -609,6 +568,7 @@ function HomeContent() {
             // Disconnect and show modal
             setTimeout(() => {
               session.current?.close();
+              session.current = null;  // Properly null the reference after closing
               setIsConnected(false);
               setShowLimitModal(true);
 
@@ -628,6 +588,48 @@ function HomeContent() {
         });
       }
     });
+    session.current.on('mcp_tools_changed', (tools) => {
+      setMcpTools(tools.map((t) => t.name));
+      logServerEvent({ type: 'mcp_tools_changed', tools: tools.map(t => ({ name: t.name, description: t.description })) });
+    });
+    session.current.on(
+      'guardrail_tripped',
+      (_context, _agent, guardrailError) => {
+        setOutputGuardrailResult(guardrailError);
+        sessionHistoryHandlers.current.handleGuardrailTripped(_context, _agent, guardrailError);
+      },
+    );
+    session.current.on('history_updated', (history) => {
+      setHistory(history);
+      sessionHistoryHandlers.current.handleHistoryUpdated(history);
+      // Log each history item to EventContext
+      if (Array.isArray(history)) {
+        history.forEach(item => logHistoryItem(item));
+      }
+    });
+
+    // Wire up additional session history handlers
+    session.current.on('history_added', sessionHistoryHandlers.current.handleHistoryAdded);
+    session.current.on('agent_tool_start', sessionHistoryHandlers.current.handleAgentToolStart);
+    session.current.on('agent_tool_end', sessionHistoryHandlers.current.handleAgentToolEnd);
+    // Note: transcription_delta and transcription_completed might be WebSocket-specific events
+    // Commenting out for WebRTC until we can verify the correct event names
+    // session.current.on('transcription_delta', sessionHistoryHandlers.current.handleTranscriptionDelta);
+    // session.current.on('transcription_completed', sessionHistoryHandlers.current.handleTranscriptionCompleted);
+
+    // Add missing event handlers
+    session.current.on('error', (error) => {
+      console.error('Session error:', error);
+      logServerEvent({ type: 'error', error: error instanceof Error ? error.message : String(error) });
+    });
+
+    session.current.on('audio_interrupted', () => {
+      logServerEvent({ type: 'audio_interrupted' });
+    });
+
+    // NOTE: Token usage tracking has been moved to the first transport_event listener above (line 457)
+    // This duplicate listener was causing multiple sessions to respond to events
+    // Having a single consolidated listener prevents duplicate event processing
 
     session.current.on(
       'tool_approval_requested',
@@ -661,7 +663,7 @@ function HomeContent() {
         session.current = null;
       }
     };
-  }, [user, userUsage]);
+  }, []);  // No dependencies - session should only be created once and persist across auth changes
 
   // Helper function to save token usage to backend
   const saveTokenUsage = async (usage: typeof tokenUsage) => {
@@ -780,6 +782,7 @@ function HomeContent() {
       // TIMING DISABLED: }
 
       await session.current?.close();
+      session.current = null;  // Properly null the reference after closing
       setIsConnected(false);
       logClientEvent({ type: 'disconnected' });
     } else {
