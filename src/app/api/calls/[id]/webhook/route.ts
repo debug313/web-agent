@@ -17,6 +17,17 @@ const webhookSchema = z.object({
   error: z.string().optional()
 });
 
+// Call update interface
+interface CallUpdate {
+  status: string;
+  reason?: string;
+  endTime?: number;
+  transcript?: string;
+  summary?: string;
+  answers?: Array<{question: string, answer: string}>;
+  error?: string;
+}
+
 /**
  * POST /api/calls/[id]/webhook
  * Receives updates from the Twilio bridge service
@@ -65,7 +76,7 @@ export async function POST(
     const wasCancelled = call.cancellationRequested === true;
 
     // 5. Update call record based on status and cancellation
-    const updates: any = {
+    const updates: CallUpdate = {
       status: wasCancelled && parsed.data.status === 'completed'
         ? 'cancelled'  // Override status if user cancelled
         : parsed.data.status

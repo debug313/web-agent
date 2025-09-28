@@ -28,29 +28,41 @@ export async function POST(req: NextRequest) {
   }
 }
 
-async function structuredResponse(openai: OpenAI, body: any) {
+// OpenAI request body interface for responses API
+interface OpenAIRequestBody {
+  model?: string;
+  messages?: unknown[];
+  text?: {
+    format?: {
+      type?: string;
+    };
+  };
+  [key: string]: unknown;
+}
+
+async function structuredResponse(openai: OpenAI, body: OpenAIRequestBody) {
   try {
     const response = await openai.responses.parse({
-      ...(body as any),
+      ...body,
       stream: false,
     });
 
     return NextResponse.json(response);
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error('responses proxy error', err);
     return NextResponse.json({ error: 'failed' }, { status: 500 });
   }
 }
 
-async function textResponse(openai: OpenAI, body: any) {
+async function textResponse(openai: OpenAI, body: OpenAIRequestBody) {
   try {
     const response = await openai.responses.create({
-      ...(body as any),
+      ...body,
       stream: false,
     });
 
     return NextResponse.json(response);
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error('responses proxy error', err);
     return NextResponse.json({ error: 'failed' }, { status: 500 });
   }
