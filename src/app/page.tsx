@@ -162,13 +162,12 @@ function HomeContent() {
     userUsageRef.current = userUsage;
   }, [user, userUsage]);
 
-  // Check auth state and load usage on mount
-  useEffect(() => {
-    const checkAuthAndLoadUsage = async () => {
-      setIsLoadingAuth(true);
+  // Function to check auth and load usage - extracted for reusability
+  const checkAuthAndLoadUsage = async () => {
+    setIsLoadingAuth(true);
 
-      // Check if user is authenticated
-      const { data: { user } } = await supabase.auth.getUser();
+    // Check if user is authenticated
+    const { data: { user } } = await supabase.auth.getUser();
 
       if (user) {
         setUser(user);
@@ -208,6 +207,8 @@ function HomeContent() {
             // TIMING DISABLED: setUsageSeconds(newUsage.seconds_used);
             // TIMING DISABLED: Clear localStorage after transfer
             // TIMING DISABLED: localStorage.removeItem('total_seconds_used');
+            // Clear token usage from localStorage after successful transfer to database
+            localStorage.removeItem('token_usage');
           }
         } else if (usage) {
           setUserUsage(usage as UserUsage);
@@ -241,11 +242,13 @@ function HomeContent() {
             console.error('Failed to parse stored token usage:', e);
           }
         }
-      }
+    }
 
-      setIsLoadingAuth(false);
-    };
+    setIsLoadingAuth(false);
+  };
 
+  // Check auth state and load usage on mount
+  useEffect(() => {
     checkAuthAndLoadUsage();
 
     // Listen for auth state changes
