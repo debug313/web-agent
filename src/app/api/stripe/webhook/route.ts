@@ -165,7 +165,15 @@ export async function POST(req: NextRequest) {
         const { error: updateError } = await serverSupabase2
           .from('user_usage')
           .update({
-            seconds_used: 0, // Reset usage to 0
+            seconds_used: 0, // Reset time-based usage
+            // Reset all token usage for the new billing cycle
+            text_input_tokens: 0,
+            text_output_tokens: 0,
+            audio_input_tokens: 0,
+            audio_output_tokens: 0,
+            // Reset cached tokens too - remove later if not using
+            text_input_cached_tokens: 0,
+            audio_input_cached_tokens: 0,
             updated_at: new Date().toISOString()
           })
           .eq('stripe_customer_id', customerId);
@@ -173,7 +181,7 @@ export async function POST(req: NextRequest) {
         if (updateError) {
           console.error('Failed to reset user usage:', updateError);
         } else {
-          console.log(`Usage reset for customer ${customerId} after renewal`);
+          console.log(`Usage reset for customer ${customerId} after renewal (tokens and seconds cleared)`);
         }
         break;
       }
