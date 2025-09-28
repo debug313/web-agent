@@ -26,11 +26,12 @@
       "WebSearch",
       "WebFetch(domain:platform.openai.com)",
       "Bash(git rm:*)",
-      "Bash(vercel env ls:*)"
+      "Bash(vercel env ls:*)",
+      "mcp__supabase__execute_sql"
     ]
   },
-  "outputStyle": "Explanatory",
   "enabledMcpjsonServers": [
     "supabase"
-  ]
+  ],
+  "outputStyle": "Explanatory"
 }

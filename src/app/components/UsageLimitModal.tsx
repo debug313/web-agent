@@ -242,7 +242,7 @@ export function UsageLimitModal({ isOpen, onClose, remainingSeconds, remainingTo
             </h2>
 
             <p className="text-[#a0a0a0] mb-6">
-              You've used your {USAGE_CONFIG.ANONYMOUS_TOKEN_LIMIT} token free trial. Enter your email to get an additional {USAGE_CONFIG.EMAIL_BONUS_TOKENS} tokens for voice chat.
+              Enter your email to continue using the voice agent.
             </p>
 
             {/* Show hint for multi-device usage */}
@@ -254,7 +254,7 @@ export function UsageLimitModal({ isOpen, onClose, remainingSeconds, remainingTo
 
             {remainingTokens !== undefined && remainingTokens <= 0 && (
               <p className="text-sm text-[#a0a0a0] mb-4">
-                You've reached the {USAGE_CONFIG.ANONYMOUS_TOKEN_LIMIT} token limit for anonymous users
+                You've reached the free trial limit
               </p>
             )}
 
@@ -329,7 +329,7 @@ export function UsageLimitModal({ isOpen, onClose, remainingSeconds, remainingTo
                   <li>2. Click the sign-in link</li>
                   <li>3. {isReturningUser
                     ? 'You\'ll be signed in on the device where you click the link'
-                    : `Return here for ${USAGE_CONFIG.EMAIL_BONUS_TOKENS} more tokens for voice chat`}</li>
+                    : 'Return here to continue using the voice agent'}</li>
                 </ol>
               </div>
 
