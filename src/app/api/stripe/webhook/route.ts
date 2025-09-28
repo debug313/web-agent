@@ -120,9 +120,9 @@ export async function POST(req: NextRequest) {
         const { error } = await serverSupabase
           .from('user_usage')
           .update({
-            subscription_status: 'active',
+            subscription_status: 'active',  // LEGACY: kept for compatibility, price_id is the real tier tracker
             stripe_customer_id: session.customer as string,
-            stripe_price_id: priceId,  // Store the price ID for tier identification
+            stripe_price_id: priceId,  // Store the price ID for tier identification (PRIMARY)
             total_seconds_granted: secondsGranted,
             total_tokens_granted: tokensGranted,
             updated_at: new Date().toISOString()
@@ -186,6 +186,35 @@ export async function POST(req: NextRequest) {
         break;
       }
 
+      case 'customer.subscription.updated': {
+        // Handle subscription changes (upgrades, downgrades, plan switches)
+        const subscription = event.data.object as Stripe.Subscription;
+        const customerId = subscription.customer as string;
+
+        // Get the new price ID from the subscription items
+        const newPriceId = subscription.items.data[0]?.price.id;
+
+        // Update user's price_id when subscription changes (e.g., Basic -> Pro upgrade)
+        const serverSupabase = createServerSupabaseClient();
+        const { error } = await serverSupabase
+          .from('user_usage')
+          .update({
+            stripe_price_id: newPriceId,
+            // LEGACY: keeping subscription_status update for compatibility
+            // TODO: Consider removing subscription_status field after confirming price_id is sufficient
+            subscription_status: subscription.status === 'active' ? 'active' : 'cancelled',
+            updated_at: new Date().toISOString()
+          })
+          .eq('stripe_customer_id', customerId);
+
+        if (error) {
+          console.error('Failed to update subscription changes:', error);
+        } else {
+          console.log(`Subscription updated for customer ${customerId}: new price ${newPriceId}`);
+        }
+        break;
+      }
+
       case 'customer.subscription.deleted': {
         // Subscription cancelled or expired
         const subscription = event.data.object as Stripe.Subscription;
@@ -196,8 +225,8 @@ export async function POST(req: NextRequest) {
         const { error } = await serverSupabase3
           .from('user_usage')
           .update({
-            subscription_status: 'cancelled',
-            stripe_price_id: null,  // Clear the price ID when subscription is cancelled
+            subscription_status: 'cancelled',  // LEGACY: kept for compatibility
+            stripe_price_id: null,  // Clear the price ID when subscription is cancelled (PRIMARY)
             total_seconds_granted: USAGE_CONFIG.TOTAL_FREE_SECONDS, // Back to free tier
             total_tokens_granted: USAGE_CONFIG.TOTAL_FREE_TOKENS, // Back to free tier tokens
             updated_at: new Date().toISOString()

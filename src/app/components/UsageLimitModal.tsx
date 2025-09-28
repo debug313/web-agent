@@ -31,12 +31,12 @@ export function UsageLimitModal({ isOpen, onClose, remainingSeconds, remainingTo
     if (user && userUsage) {
       const hasExhaustedTokens = remainingTokens !== undefined && remainingTokens <= 0;
 
-      // Determine tier from price ID
-      if (userUsage.stripe_price_id === process.env.NEXT_PUBLIC_STRIPE_BASIC_PRICE_ID) {
+      // Determine tier from price ID (using .trim() to handle env var whitespace)
+      if (userUsage.stripe_price_id?.trim() === process.env.NEXT_PUBLIC_STRIPE_BASIC_PRICE_ID?.trim()) {
         setUserTier('basic');
         // Basic users who hit limit should see Pro upgrade only
         setShowSubscriptionOptions(hasExhaustedTokens);
-      } else if (userUsage.stripe_price_id === process.env.NEXT_PUBLIC_STRIPE_PRO_PRICE_ID) {
+      } else if (userUsage.stripe_price_id?.trim() === process.env.NEXT_PUBLIC_STRIPE_PRO_PRICE_ID?.trim()) {
         setUserTier('pro');
         // Pro users who hit limit see "coming soon" message
         setShowSubscriptionOptions(hasExhaustedTokens);

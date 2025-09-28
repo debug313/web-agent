@@ -16,6 +16,9 @@ const makePhoneCallSchema = z.object({
   additionalNotes: z.string().max(500).nullable().describe('Additional context (e.g., "Party of 4, Saturday 7pm" or "Account #12345")')
 });
 
+// Type inference from Zod schema
+type MakePhoneCallParams = z.infer<typeof makePhoneCallSchema>;
+
 /**
  * Tool to initiate an outbound phone call
  * Passes conversation context to the phone session
@@ -24,14 +27,14 @@ export const makePhoneCall = tool({
   name: 'makePhoneCall',
   description: 'Make an outbound phone call to gather information. Requires user permission.',
   parameters: makePhoneCallSchema,
-  execute: async (params, details) => {
+  execute: async (params: MakePhoneCallParams, details?: unknown) => {
     try {
       // Extract conversation history from the realtime session
-      const history: RealtimeItem[] = (details?.context as any)?.history || [];
+      const context = details as { context?: { history?: RealtimeItem[]; logClientEvent?: (event: unknown) => void } } | undefined;
+      const history: RealtimeItem[] = context?.context?.history || [];
 
       // Optional: Log to EventContext if available
-      const logEvent = (details?.context as any)?.logClientEvent as
-        ((event: any) => void) | undefined;
+      const logEvent = context?.context?.logClientEvent;
 
       // Check for empty history (possible race condition)
       if (history.length === 0) {
@@ -50,27 +53,30 @@ export const makePhoneCall = tool({
         .filter(item => item.type === 'message')
         .slice(-10)  // Last 10 messages only
         .map(item => {
-          const content = (item as any).content;
-          const role = (item as any).role;
+          const messageItem = item as { content?: unknown; role?: string };
+          const content = messageItem.content;
+          const role = messageItem.role;
           let messageText = '';
 
           if (Array.isArray(content)) {
             // Include ALL text content types for complete history
             messageText = content
-              .filter((c: any) =>
-                c.type === 'input_text' ||
-                c.type === 'output_text' ||
-                c.type === 'input_audio' ||
-                c.type === 'output_audio'
-              )
-              .map((c: any) => {
+              .filter((c: unknown) => {
+                const contentItem = c as { type?: string };
+                return contentItem.type === 'input_text' ||
+                  contentItem.type === 'output_text' ||
+                  contentItem.type === 'input_audio' ||
+                  contentItem.type === 'output_audio';
+              })
+              .map((c: unknown) => {
+                const contentItem = c as { type?: string; text?: string; transcript?: string };
                 // Text types use .text property
-                if (c.type === 'input_text' || c.type === 'output_text') {
-                  return c.text || '';
+                if (contentItem.type === 'input_text' || contentItem.type === 'output_text') {
+                  return contentItem.text || '';
                 }
                 // Audio types use .transcript property
-                if (c.type === 'input_audio' || c.type === 'output_audio') {
-                  return c.transcript || '';
+                if (contentItem.type === 'input_audio' || contentItem.type === 'output_audio') {
+                  return contentItem.transcript || '';
                 }
                 return '';
               })
@@ -80,8 +86,9 @@ export const makePhoneCall = tool({
             messageText = content;
           } else if (content && typeof content === 'object') {
             // Handle single content objects
-            if (content.text) messageText = content.text;
-            else if (content.transcript) messageText = content.transcript;
+            const contentObj = content as { text?: string; transcript?: string };
+            if (contentObj.text) messageText = contentObj.text;
+            else if (contentObj.transcript) messageText = contentObj.transcript;
             else messageText = JSON.stringify(content);
           } else {
             messageText = JSON.stringify(content);
@@ -225,6 +232,9 @@ const checkCallStatusSchema = z.object({
   callId: z.string().describe('The ID of the call to check')
 });
 
+// Type inference from Zod schema
+type CheckCallStatusParams = z.infer<typeof checkCallStatusSchema>;
+
 /**
  * Tool to check the status of an ongoing or completed call
  */
@@ -232,11 +242,11 @@ export const checkCallStatus = tool({
   name: 'checkCallStatus',
   description: 'Check the status of a phone call and retrieve results when complete',
   parameters: checkCallStatusSchema,
-  execute: async ({ callId }, details) => {
+  execute: async ({ callId }: CheckCallStatusParams, details?: unknown) => {
     try {
       // Optional: Log to EventContext
-      const logEvent = (details?.context as any)?.logClientEvent as
-        ((event: any) => void) | undefined;
+      const context = details as { context?: { logClientEvent?: (event: unknown) => void } } | undefined;
+      const logEvent = context?.context?.logClientEvent;
 
       if (logEvent) {
         logEvent({
@@ -306,7 +316,7 @@ export const checkCallStatus = tool({
 
         if (callData.answers && callData.answers.length > 0) {
           resultMessage += '\n\nAnswers to your questions:';
-          callData.answers.forEach((qa: any, index: number) => {
+          callData.answers.forEach((qa: { question: string; answer: string }, index: number) => {
             resultMessage += `\n${index + 1}. ${qa.question}\n   Answer: ${qa.answer}`;
           });
         }
@@ -362,24 +372,32 @@ export const checkCallStatus = tool({
 });
 
 // Export a helper function to format call results for voice output
-export function formatCallResultsForVoice(results: any): string {
+export function formatCallResultsForVoice(results: unknown): string {
   if (!results) return 'No results available.';
+
+  const callResults = results as {
+    status?: string;
+    summary?: string;
+    answers?: Array<{ question: string; answer: string }>;
+    error?: string;
+    message?: string;
+  };
 
   let voiceOutput = '';
 
-  if (results.status === 'completed' && results.summary) {
-    voiceOutput = results.summary;
+  if (callResults.status === 'completed' && callResults.summary) {
+    voiceOutput = callResults.summary;
 
-    if (results.answers && results.answers.length > 0) {
+    if (callResults.answers && callResults.answers.length > 0) {
       voiceOutput += ' Here are the answers to your questions: ';
-      results.answers.forEach((qa: any, index: number) => {
+      callResults.answers.forEach((qa, index) => {
         voiceOutput += `Question ${index + 1}: ${qa.question}. Answer: ${qa.answer}. `;
       });
     }
-  } else if (results.status === 'failed') {
-    voiceOutput = `The call could not be completed. ${results.error || 'Please try again later.'}`;
+  } else if (callResults.status === 'failed') {
+    voiceOutput = `The call could not be completed. ${callResults.error || 'Please try again later.'}`;
   } else {
-    voiceOutput = results.message || `The call is ${results.status}.`;
+    voiceOutput = callResults.message || `The call is ${callResults.status}.`;
   }
 
   return voiceOutput;

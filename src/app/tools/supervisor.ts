@@ -23,7 +23,7 @@ const supervisorAgentInstructions = `You are an expert planning and analysis age
 
 // Tool definitions for the supervisor - currently none, just analysis and planning
 // Add domain-specific tools here as needed for your use case
-const supervisorAgentTools: any[] = [
+const supervisorAgentTools: unknown[] = [
   /* Example tools aligned with personal assistant use cases:
 
   // 1. Multi-provider search with intelligent aggregation
@@ -165,7 +165,7 @@ const supervisorAgentTools: any[] = [
 /**
  * Fetches a response from the OpenAI Responses API via our proxy endpoint
  */
-async function fetchResponsesMessage(body: any) {
+async function fetchResponsesMessage(body: unknown) {
   const response = await fetch('/api/responses', {
     method: 'POST',
     headers: {
@@ -189,7 +189,7 @@ async function fetchResponsesMessage(body: any) {
 /**
  * Handles tool execution - implement your actual tool logic here
  */
-function getToolResponse(fName: string, args: any) {
+function getToolResponse(fName: string, args: unknown) {
   // Currently no tools are implemented
   // Add your tool implementations here as needed
 
@@ -274,32 +274,46 @@ function getToolResponse(fName: string, args: any) {
  * supervisor produces a final textual answer. Returns that answer as a string.
  */
 async function handleToolCalls(
-  body: any,
-  response: any,
-  addBreadcrumb?: (title: string, data?: any) => void,
+  body: unknown,
+  response: unknown,
+  addBreadcrumb?: (title: string, data?: unknown) => void,
 ) {
   let currentResponse = response;
 
   while (true) {
-    if (currentResponse?.error) {
-      return { error: 'Supervisor encountered an error.' } as any;
+    const responseObj = currentResponse as { error?: unknown; output?: unknown[] };
+    if (responseObj?.error) {
+      return { error: 'Supervisor encountered an error.' } as unknown;
     }
 
-    const outputItems: any[] = currentResponse.output ?? [];
+    const outputItems: unknown[] = responseObj.output ?? [];
 
     // Gather all function calls in the output
-    const functionCalls = outputItems.filter((item) => item.type === 'function_call');
+    const functionCalls = outputItems.filter((item) => {
+      const outputItem = item as { type?: string };
+      return outputItem.type === 'function_call';
+    });
 
     if (functionCalls.length === 0) {
       // No more function calls - build and return the assistant's final message
-      const assistantMessages = outputItems.filter((item) => item.type === 'message');
+      const assistantMessages = outputItems.filter((item) => {
+        const outputItem = item as { type?: string };
+        return outputItem.type === 'message';
+      });
 
       const finalText = assistantMessages
-        .map((msg: any) => {
-          const contentArr = msg.content ?? [];
+        .map((msg) => {
+          const message = msg as { content?: unknown[] };
+          const contentArr = message.content ?? [];
           return contentArr
-            .filter((c: any) => c.type === 'output_text')
-            .map((c: any) => c.text)
+            .filter((c) => {
+              const contentItem = c as { type?: string };
+              return contentItem.type === 'output_text';
+            })
+            .map((c) => {
+              const contentItem = c as { text?: string };
+              return contentItem.text;
+            })
             .join('');
         })
         .join('\n');
@@ -309,8 +323,9 @@ async function handleToolCalls(
 
     // For each function call, execute it and append results
     for (const toolCall of functionCalls) {
-      const fName = toolCall.name;
-      const args = JSON.parse(toolCall.arguments || '{}');
+      const call = toolCall as { name?: string; arguments?: string; call_id?: string };
+      const fName = call.name || '';
+      const args = JSON.parse(call.arguments || '{}');
       const toolRes = getToolResponse(fName, args);
 
       // Log breadcrumbs if available
@@ -322,16 +337,18 @@ async function handleToolCalls(
       }
 
       // Add function call and result to the request body
-      body.input.push(
+      const requestBody = body as { input?: unknown[] };
+      if (!requestBody.input) requestBody.input = [];
+      requestBody.input.push(
         {
           type: 'function_call',
-          call_id: toolCall.call_id,
-          name: toolCall.name,
-          arguments: toolCall.arguments,
+          call_id: call.call_id,
+          name: call.name,
+          arguments: call.arguments,
         },
         {
           type: 'function_call_output',
-          call_id: toolCall.call_id,
+          call_id: call.call_id,
           output: JSON.stringify(toolRes),
         },
       );
@@ -349,6 +366,9 @@ const supervisorToolSchema = z.object({
   ),
 });
 
+// Type inference from Zod schema
+type SupervisorParams = z.infer<typeof supervisorToolSchema>;
+
 /**
  * Main supervisor tool that can be imported and used by the realtime agent
  */
@@ -357,16 +377,20 @@ export const getNextResponseFromSupervisor = tool({
   description:
     'Consults an expert supervisor for complex queries or important decisions. Returns guidance on how to respond.',
   parameters: supervisorToolSchema,
-  execute: async (input, details) => {
+  execute: async (input: SupervisorParams, details?: unknown) => {
     const { relevantContextFromLastUserMessage } = input;
 
     // Get the addTranscriptBreadcrumb function if available
-    const addBreadcrumb = (details?.context as any)?.addTranscriptBreadcrumb as
-      | ((title: string, data?: any) => void)
-      | undefined;
+    const context = details as {
+      context?: {
+        addTranscriptBreadcrumb?: (title: string, data?: unknown) => void;
+        history?: RealtimeItem[]
+      }
+    } | undefined;
+    const addBreadcrumb = context?.context?.addTranscriptBreadcrumb;
 
     // Get conversation history from realtime context
-    const history: RealtimeItem[] = (details?.context as any)?.history ?? [];
+    const history: RealtimeItem[] = context?.context?.history ?? [];
     const messageHistory = history.filter((item) => item.type === 'message');
 
     // Build the request body for the Responses API

@@ -14,6 +14,9 @@ const webSearchSchema = z.object({
   maxResults: z.number().min(1).max(10).nullable().describe('Maximum number of results to return (1-10, default 5)')
 });
 
+// Type inference from Zod schema
+type WebSearchParams = z.infer<typeof webSearchSchema>;
+
 /**
  * Tool to search for businesses and return structured information
  * Returns name, address, phone, and URL when available
@@ -22,11 +25,11 @@ export const webSearch = tool({
   name: 'webSearch',
   description: 'Search for businesses and return name, address, phone, and URL. Use this when the user asks to find businesses or services.',
   parameters: webSearchSchema,
-  execute: async (params, details) => {
+  execute: async (params: WebSearchParams, details?: unknown) => {
     try {
       // Optional: Log to EventContext if available
-      const logEvent = (details?.context as any)?.logClientEvent as
-        ((event: any) => void) | undefined;
+      const context = details as { context?: { logClientEvent?: (event: unknown) => void } } | undefined;
+      const logEvent = context?.context?.logClientEvent;
 
       if (logEvent) {
         logEvent({

@@ -104,13 +104,17 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // 4. Check if user already has active subscription
-    if (userUsage.subscription_status === 'active') {
-      return NextResponse.json(
-        { error: 'You already have an active subscription' },
-        { status: 400 }
-      );
-    }
+    // 4. Check if user can upgrade (based on stripe_price_id, not subscription_status)
+    // LEGACY: subscription_status check removed - using stripe_price_id as single source of truth
+    // TODO: Consider removing subscription_status field entirely from database after confirming
+
+    const currentPriceId = userUsage.stripe_price_id?.trim();
+    const basicPriceId = process.env.STRIPE_BASIC_PRICE_ID?.trim();
+    const proPriceId = process.env.STRIPE_PRO_PRICE_ID?.trim();
+
+    // Determine current tier based on price ID
+    const isCurrentlyBasic = currentPriceId === basicPriceId;
+    const isCurrentlyPro = currentPriceId === proPriceId;
 
     // 5. Parse request body for tier selection
     const body = await req.json();
@@ -122,6 +126,28 @@ export async function POST(req: NextRequest) {
         { status: 400 }
       );
     }
+
+    // Check if upgrade is valid based on current tier
+    if (isCurrentlyPro) {
+      // Pro users can't upgrade further
+      return NextResponse.json(
+        { error: 'You already have the Pro plan' },
+        { status: 400 }
+      );
+    }
+
+    if (isCurrentlyBasic && tier === 'basic') {
+      // Already on Basic, trying to buy Basic again
+      return NextResponse.json(
+        { error: 'You already have the Basic plan' },
+        { status: 400 }
+      );
+    }
+
+    // Allow these scenarios to proceed:
+    // - Free -> Basic
+    // - Free -> Pro
+    // - Basic -> Pro (upgrade)
 
     // 6. Get the appropriate price ID
     const priceId = tier === 'pro'
