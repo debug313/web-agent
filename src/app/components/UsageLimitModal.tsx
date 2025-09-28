@@ -31,21 +31,45 @@ export function UsageLimitModal({ isOpen, onClose, remainingSeconds, remainingTo
     if (user && userUsage) {
       const hasExhaustedTokens = remainingTokens !== undefined && remainingTokens <= 0;
 
+      // Debug logging to understand tier detection
+      console.log('UsageLimitModal - Tier Detection Debug:', {
+        userEmail: user.email,
+        stripe_price_id: userUsage.stripe_price_id,
+        stripe_price_id_trimmed: userUsage.stripe_price_id?.trim(),
+        BASIC_PRICE_ID: process.env.NEXT_PUBLIC_STRIPE_BASIC_PRICE_ID,
+        BASIC_PRICE_ID_trimmed: process.env.NEXT_PUBLIC_STRIPE_BASIC_PRICE_ID?.trim(),
+        PRO_PRICE_ID: process.env.NEXT_PUBLIC_STRIPE_PRO_PRICE_ID,
+        PRO_PRICE_ID_trimmed: process.env.NEXT_PUBLIC_STRIPE_PRO_PRICE_ID?.trim(),
+        comparison_basic: userUsage.stripe_price_id?.trim() === process.env.NEXT_PUBLIC_STRIPE_BASIC_PRICE_ID?.trim(),
+        comparison_pro: userUsage.stripe_price_id?.trim() === process.env.NEXT_PUBLIC_STRIPE_PRO_PRICE_ID?.trim(),
+        hasExhaustedTokens,
+        remainingTokens
+      });
+
       // Determine tier from price ID (using .trim() to handle env var whitespace)
       if (userUsage.stripe_price_id?.trim() === process.env.NEXT_PUBLIC_STRIPE_BASIC_PRICE_ID?.trim()) {
+        console.log('Setting tier to BASIC');
         setUserTier('basic');
         // Basic users who hit limit should see Pro upgrade only
         setShowSubscriptionOptions(hasExhaustedTokens);
       } else if (userUsage.stripe_price_id?.trim() === process.env.NEXT_PUBLIC_STRIPE_PRO_PRICE_ID?.trim()) {
+        console.log('Setting tier to PRO');
         setUserTier('pro');
         // Pro users who hit limit see "coming soon" message
         setShowSubscriptionOptions(hasExhaustedTokens);
       } else {
+        console.log('Setting tier to FREE');
         setUserTier('free');
         // Free users who hit limit see both subscription options
         setShowSubscriptionOptions(hasExhaustedTokens);
       }
     } else {
+      console.log('UsageLimitModal - No user or userUsage:', {
+        hasUser: !!user,
+        hasUserUsage: !!userUsage,
+        userEmail: user?.email,
+        userUsageData: userUsage
+      });
       setShowSubscriptionOptions(false);
       setUserTier('free');
     }
