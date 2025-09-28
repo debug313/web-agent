@@ -172,7 +172,7 @@ async function fetchResponsesMessage(body: unknown) {
       'Content-Type': 'application/json',
     },
     // Force sequential tool calls for predictable behavior
-    body: JSON.stringify({ ...body, parallel_tool_calls: false }),
+    body: JSON.stringify({ ...(body as Record<string, unknown>), parallel_tool_calls: false }),
   });
 
   if (!response.ok) {
@@ -394,7 +394,7 @@ export const getNextResponseFromSupervisor = tool({
     const messageHistory = history.filter((item) => item.type === 'message');
 
     // Build the request body for the Responses API
-    const body: any = {
+    const body = {
       // Model is now handled by the server route
       input: [
         {
@@ -425,7 +425,8 @@ Please provide the next response for this conversation.`,
 
     // Handle any function calls iteratively
     const finalText = await handleToolCalls(body, response, addBreadcrumb);
-    if ((finalText as any)?.error) {
+    const result = finalText as { error?: unknown } | string;
+    if (typeof result === 'object' && result?.error) {
       return { error: 'Supervisor encountered an issue.' };
     }
 
