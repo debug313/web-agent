@@ -231,6 +231,7 @@ function HomeContent() {
             'Anonymous:'
           )}
           {' '}
+          {tokenUsage.total}/
           {user && userUsage ? getUserTokenLimit(userUsage.stripe_price_id) : USAGE_CONFIG.ANONYMOUS_TOKEN_LIMIT} tokens
           {isConnected && tokenUsage.total > 0 && (
             <span className="text-[#ececec] ml-2">
