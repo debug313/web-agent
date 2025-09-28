@@ -278,6 +278,47 @@ function HomeContent() {
     };
   }, []);
 
+  // Handle return from Stripe checkout
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const subscriptionStatus = params.get('subscription');
+
+    if (subscriptionStatus === 'success') {
+      console.log('Detected return from Stripe checkout - refreshing subscription data');
+
+      // Clean URL immediately to prevent re-triggers
+      window.history.replaceState({}, '', window.location.pathname);
+
+      // Initial attempt to load updated data (webhook might be done already)
+      checkAuthAndLoadUsage().then(() => {
+        // Check if subscription was actually updated
+        if (!userUsageRef.current?.stripe_price_id) {
+          console.log('Subscription not updated yet, scheduling retry for webhook race condition');
+
+          // Retry after 2 seconds if still on free tier (webhook might be processing)
+          setTimeout(async () => {
+            console.log('Retrying subscription data fetch');
+            await checkAuthAndLoadUsage();
+
+            // Final check after retry
+            if (!userUsageRef.current?.stripe_price_id) {
+              console.warn('Subscription still not updated after retry - webhook may be delayed');
+            } else {
+              console.log('Subscription successfully updated after retry');
+            }
+          }, 2000);
+        } else {
+          console.log('Subscription already updated on first fetch');
+        }
+      });
+    } else if (subscriptionStatus === 'cancelled') {
+      // User cancelled the checkout
+      console.log('User cancelled Stripe checkout');
+      // Clean URL
+      window.history.replaceState({}, '', window.location.pathname);
+    }
+  }, []); // Only run once on mount
+
   // TIMING DISABLED: Timer to track usage while connected
   /*
   TIMING DISABLED: Entire timer useEffect commented out
