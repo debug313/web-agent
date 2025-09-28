@@ -27,7 +27,9 @@
       "WebFetch(domain:platform.openai.com)",
       "Bash(git rm:*)",
       "Bash(vercel env ls:*)",
-      "mcp__supabase__execute_sql"
+      "mcp__supabase__execute_sql",
+      "mcp__supabase__apply_migration",
+      "Bash(npm run lint)"
     ]
   },
   "enabledMcpjsonServers": [

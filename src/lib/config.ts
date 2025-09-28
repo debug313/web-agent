@@ -80,3 +80,24 @@ export function getTokensGrantedForTier(tier: 'free' | 'active' | 'cancelled', s
   // Default to free tier if something is misconfigured
   return USAGE_CONFIG.TOTAL_FREE_TOKENS;
 }
+
+// Helper function to get token limit based on stripe price ID
+// This is independent of subscription_status - only uses price ID
+export function getUserTokenLimit(stripePriceId: string | null | undefined): number {
+  // No price ID means free tier (email-only users)
+  if (!stripePriceId) {
+    return USAGE_CONFIG.TOTAL_FREE_TOKENS;
+  }
+
+  // Check which product they have
+  if (stripePriceId === process.env.STRIPE_BASIC_PRICE_ID) {
+    return USAGE_CONFIG.BASIC_TIER_TOKENS;
+  }
+
+  if (stripePriceId === process.env.STRIPE_PRO_PRICE_ID) {
+    return USAGE_CONFIG.PRO_TIER_TOKENS;
+  }
+
+  // Unknown price ID - default to free tier
+  return USAGE_CONFIG.TOTAL_FREE_TOKENS;
+}

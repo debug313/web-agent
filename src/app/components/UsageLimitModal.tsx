@@ -24,16 +24,30 @@ export function UsageLimitModal({ isOpen, onClose, remainingSeconds, remainingTo
   const [isReturningUser, setIsReturningUser] = useState(false);
   const [selectedTier, setSelectedTier] = useState<'basic' | 'pro' | null>(null);
   const [showSubscriptionOptions, setShowSubscriptionOptions] = useState(false);
+  const [userTier, setUserTier] = useState<'free' | 'basic' | 'pro'>('free');
 
-  // Check if user has exhausted all free tokens and should see subscription options
+  // Determine user tier based on stripe_price_id (independent of subscription_status)
   useEffect(() => {
     if (user && userUsage) {
-      // Check if user has exhausted their token allocation
-      const hasExhaustedFreeTokens = remainingTokens !== undefined && remainingTokens <= 0;
-      const hasNoActiveSubscription = userUsage.subscription_status !== 'active';
-      setShowSubscriptionOptions(hasExhaustedFreeTokens && hasNoActiveSubscription);
+      const hasExhaustedTokens = remainingTokens !== undefined && remainingTokens <= 0;
+
+      // Determine tier from price ID
+      if (userUsage.stripe_price_id === process.env.NEXT_PUBLIC_STRIPE_BASIC_PRICE_ID) {
+        setUserTier('basic');
+        // Basic users who hit limit should see Pro upgrade only
+        setShowSubscriptionOptions(hasExhaustedTokens);
+      } else if (userUsage.stripe_price_id === process.env.NEXT_PUBLIC_STRIPE_PRO_PRICE_ID) {
+        setUserTier('pro');
+        // Pro users who hit limit see "coming soon" message
+        setShowSubscriptionOptions(hasExhaustedTokens);
+      } else {
+        setUserTier('free');
+        // Free users who hit limit see both subscription options
+        setShowSubscriptionOptions(hasExhaustedTokens);
+      }
     } else {
       setShowSubscriptionOptions(false);
+      setUserTier('free');
     }
   }, [user, userUsage, remainingTokens]);
 
@@ -92,6 +106,43 @@ export function UsageLimitModal({ isOpen, onClose, remainingSeconds, remainingTo
     }
   };
 
+  const handleCustomerPortal = async () => {
+    setIsLoading(true);
+    setError(null);
+
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+
+      if (!session) {
+        throw new Error('Please sign in to manage your subscription');
+      }
+
+      const response = await fetch('/api/subscription/checkout', {
+        method: 'GET',
+        headers: {
+          'Authorization': `Bearer ${session.access_token}`,
+        },
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || 'Failed to open customer portal');
+      }
+
+      // Redirect to Stripe Customer Portal
+      if (data.url) {
+        window.location.href = data.url;
+      } else {
+        throw new Error('No portal URL received');
+      }
+    } catch (err) {
+      console.error('Customer portal error:', err);
+      setError(err instanceof Error ? err.message : 'Failed to open customer portal');
+      setIsLoading(false);
+    }
+  };
+
   const handleSubscriptionCheckout = async (tier: 'basic' | 'pro') => {
     setIsLoading(true);
     setError(null);
@@ -142,18 +193,87 @@ export function UsageLimitModal({ isOpen, onClose, remainingSeconds, remainingTo
       {/* Modal */}
       <div className="relative bg-[#2f2f2f] border border-[#404040] rounded-lg p-6 max-w-md w-full mx-4">
         {showSubscriptionOptions ? (
-          // Subscription Options State (user has exhausted all free time)
+          // Subscription Options State based on user tier
           <>
-            <h2 className="text-xl font-semibold text-[#ececec] mb-4">
-              Choose Your Plan
-            </h2>
-
-            <p className="text-[#a0a0a0] mb-6">
-              You've used all your free tokens. Subscribe to continue using the voice agent.
-            </p>
-
-            {/* Subscription Tiers */}
-            <div className="space-y-4 mb-6">
+            {userTier === 'pro' ? (
+              // Pro users at limit - show coming soon message
+              <>
+                <h2 className="text-xl font-semibold text-[#ececec] mb-4">
+                  Pro Limit Reached
+                </h2>
+                <p className="text-[#a0a0a0] mb-6">
+                  You've reached your Pro tier limit. Pay-as-you-go pricing is coming soon!
+                </p>
+                <div className="p-4 bg-blue-900/20 border border-blue-900/30 rounded-lg mb-6">
+                  <p className="text-sm text-blue-400">
+                    <strong>Coming Soon:</strong> Unlimited usage with pay-as-you-go pricing.
+                    Contact support for questions or custom enterprise solutions.
+                  </p>
+                </div>
+                <Button
+                  onClick={onClose}
+                  variant="primary"
+                  className="w-full text-[#ececec]"
+                >
+                  Close
+                </Button>
+              </>
+            ) : userTier === 'basic' ? (
+              // Basic users at limit - show Pro upgrade only
+              <>
+                <h2 className="text-xl font-semibold text-[#ececec] mb-4">
+                  Upgrade to Pro
+                </h2>
+                <p className="text-[#a0a0a0] mb-6">
+                  You've reached your Basic tier limit. Upgrade to Pro for more tokens!
+                </p>
+                {/* Pro Plan Only */}
+                <div className="border border-blue-500 bg-blue-500/10 rounded-lg p-4 mb-6">
+                  <div className="flex justify-between items-start mb-2">
+                    <div>
+                      <h3 className="text-lg font-semibold text-[#ececec]">Pro Plan</h3>
+                      <p className="text-2xl font-bold text-[#ececec] mt-1">$39.99<span className="text-sm font-normal text-[#a0a0a0]">/month</span></p>
+                    </div>
+                    <span className="bg-blue-500 text-white text-xs px-2 py-1 rounded">Recommended</span>
+                  </div>
+                  <ul className="text-sm text-[#a0a0a0] space-y-1">
+                    <li>• +500 additional tokens (4,500 total)</li>
+                    <li>• Everything in Basic</li>
+                    <li>• Priority support</li>
+                  </ul>
+                  <Button
+                    onClick={handleCustomerPortal}
+                    disabled={isLoading}
+                    variant="primary"
+                    className="w-full mt-4 text-[#ececec]"
+                  >
+                    {isLoading ? 'Processing...' : 'Upgrade to Pro'}
+                  </Button>
+                </div>
+                {error && (
+                  <div className="p-3 bg-red-900/20 border border-red-900/50 rounded-lg mb-4">
+                    <p className="text-sm text-red-400">{error}</p>
+                  </div>
+                )}
+                <Button
+                  onClick={onClose}
+                  variant="outline"
+                  className="w-full text-[#ececec]"
+                >
+                  Maybe Later
+                </Button>
+              </>
+            ) : (
+              // Free users - show both subscription options
+              <>
+                <h2 className="text-xl font-semibold text-[#ececec] mb-4">
+                  Choose Your Plan
+                </h2>
+                <p className="text-[#a0a0a0] mb-6">
+                  You've used all your free tokens. Subscribe to continue using the voice agent.
+                </p>
+                {/* Subscription Tiers */}
+                <div className="space-y-4 mb-6">
               {/* Basic Plan */}
               <div className={`border rounded-lg p-4 cursor-pointer transition-all ${
                 selectedTier === 'basic'
@@ -233,6 +353,8 @@ export function UsageLimitModal({ isOpen, onClose, remainingSeconds, remainingTo
             >
               Maybe Later
             </Button>
+              </>
+            )}
           </>
         ) : !emailSent ? (
           // Email Input State (first-time free trial)
