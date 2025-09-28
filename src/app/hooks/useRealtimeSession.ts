@@ -393,7 +393,7 @@ export function useRealtimeSession({
     toggleMute,
     handleSendText,
     addImage,
-    createSession,
+    createSession, // TODO: Future cleanup - not used externally, keep for manual session recreation if needed
 
     // Session ref for direct access if needed
     sessionRef: session,
