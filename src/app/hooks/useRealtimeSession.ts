@@ -7,21 +7,25 @@ import {
   TransportEvent,
   OutputGuardrailTripwireTriggered,
   RealtimeItem,
+  RealtimeOutputGuardrail,
 } from '@openai/agents/realtime';
 import { getToken } from '../server/token.action';
 import { useEvent } from '@/app/contexts/EventContext';
 import { useHandleSessionHistory } from '@/app/hooks/useHandleSessionHistory';
 import { USAGE_CONFIG } from '@/lib/config';
+import type { TokenUsage } from '@/app/hooks/useTokenTracking';
+import type { User } from '@supabase/supabase-js';
+import type { UserUsage } from '@/lib/supabase';
 
 interface UseRealtimeSessionProps {
   agent: RealtimeAgent;
-  guardrails: any[];
-  onTokenUsageUpdate?: (event: any) => void;
+  guardrails: RealtimeOutputGuardrail[];
+  onTokenUsageUpdate?: (event: TokenUsage) => void;
   onLimitReached?: () => void;
-  tokenUsage?: any;
-  userRef?: React.MutableRefObject<any>;
-  userUsageRef?: React.MutableRefObject<any>;
-  saveTokenUsage?: (usage: any) => void;
+  tokenUsage?: TokenUsage;
+  userRef?: React.MutableRefObject<User | null>;
+  userUsageRef?: React.MutableRefObject<UserUsage | null>;
+  saveTokenUsage?: (usage: TokenUsage) => void;
   getUserTokenLimit?: (priceId: string | null) => number;
 }
 
@@ -36,13 +40,19 @@ export function useRealtimeSession({
   saveTokenUsage,
   getUserTokenLimit,
 }: UseRealtimeSessionProps) {
+  // Using 'any' for session metadata to match OpenAI reference implementation pattern
+  // The SDK manages internal session state that we don't need to specify
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const session = useRef<RealtimeSession<any> | null>(null);
   const { logServerEvent, logClientEvent, logHistoryItem } = useEvent();
   const sessionHistoryHandlers = useHandleSessionHistory();
 
   const [isConnected, setIsConnected] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
+  // Using 'any' for guardrail metadata following OpenAI reference implementation
+  // The guardrail metadata shape varies based on the specific guardrail implementation
   const [outputGuardrailResult, setOutputGuardrailResult] =
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     useState<OutputGuardrailTripwireTriggered<any> | null>(null);
   const [events, setEvents] = useState<TransportEvent[]>([]);
   const [history, setHistory] = useState<RealtimeItem[]>([]);
@@ -73,14 +83,31 @@ export function useRealtimeSession({
       },
     });
 
-    session.current.on('transport_event', (event: any) => {
+    session.current.on('transport_event', (event: TransportEvent) => {
       setEvents((events) => [...events, event]);
       // Log to EventContext as well
-      logServerEvent(event as Record<string, any>);
+      logServerEvent(event as Record<string, unknown>);
 
       // Handle token usage tracking
-      if (event.type === 'response.done' && event.response?.usage) {
-        const usage = event.response.usage;
+      // Type for OpenAI response usage metrics
+      type ResponseUsage = {
+        input_tokens?: number;
+        output_tokens?: number;
+        total_tokens?: number;
+        input_token_details?: {
+          text_tokens?: number;
+          audio_tokens?: number;
+          cached_tokens?: number;
+        };
+        output_token_details?: {
+          text_tokens?: number;
+          audio_tokens?: number;
+        };
+      };
+
+      const evt = event as { type?: string; response?: { usage?: ResponseUsage } };
+      if (evt.type === 'response.done' && evt.response?.usage) {
+        const usage = evt.response.usage;
 
         // VERIFICATION LOGGING - Log raw event data
         console.log('========== TOKEN VERIFICATION ==========');
@@ -94,7 +121,7 @@ export function useRealtimeSession({
 
         // Get current tokens from ref to avoid closure issues
         const currentTokens = tokenUsageRef.current || { textInput: 0, textInputCached: 0, textOutput: 0, audioInput: 0, audioInputCached: 0, audioOutput: 0, total: 0 };
-        const updated = { ...currentTokens, total: 0 };
+        const updated: TokenUsage = { ...currentTokens, total: 0 } as TokenUsage;
 
         // Log previous state for comparison
         console.log('Previous tracked state:', {

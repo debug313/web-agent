@@ -47,7 +47,7 @@ export function useSubscription({ tokenUsage, onUserUsageUpdate }: UseSubscripti
       setUser(user);
 
       // Check if user has a usage record
-      let { data: usage, error } = await supabase
+      const { data: usage, error } = await supabase
         .from('user_usage')
         .select('*')
         .eq('user_id', user.id)

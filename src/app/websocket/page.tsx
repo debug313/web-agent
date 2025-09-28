@@ -111,7 +111,9 @@ function WebSocketContent() {
 
   const [isConnected, setIsConnected] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
+  // Using 'any' to match OpenAI SDK pattern - guardrail metadata varies by implementation
   const [outputGuardrailResult, setOutputGuardrailResult] =
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     useState<OutputGuardrailTripwireTriggered<any> | null>(null);
   const [events, setEvents] = useState<TransportEvent[]>([]);
   const [history, setHistory] = useState<RealtimeItem[]>([]);

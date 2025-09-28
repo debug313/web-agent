@@ -5,7 +5,7 @@ import { USAGE_CONFIG, getUserTokenLimit } from '@/lib/config';
 import type { User } from '@supabase/supabase-js';
 import type { UserUsage } from '@/lib/supabase';
 
-interface TokenUsage {
+export interface TokenUsage {
   textInput: number;
   textInputCached: number;
   textOutput: number;

@@ -6,9 +6,10 @@ import { LoggedEvent } from "@/app/types";
 
 type EventContextValue = {
   loggedEvents: LoggedEvent[];
-  logClientEvent: (eventObj: Record<string, any>, eventNameSuffix?: string) => void;
-  logServerEvent: (eventObj: Record<string, any>, eventNameSuffix?: string) => void;
-  logHistoryItem: (item: any) => void;
+  logClientEvent: (eventObj: Record<string, unknown>, eventNameSuffix?: string) => void;
+  logServerEvent: (eventObj: Record<string, unknown>, eventNameSuffix?: string) => void;
+  // RealtimeItem type from OpenAI SDK - matches what history events provide
+  logHistoryItem: (item: { type: string; role?: string; status?: string; name?: string; [key: string]: unknown }) => void;
   toggleExpand: (id: number | string) => void;
 };
 
@@ -17,8 +18,9 @@ const EventContext = createContext<EventContextValue | undefined>(undefined);
 export const EventProvider: FC<PropsWithChildren> = ({ children }) => {
   const [loggedEvents, setLoggedEvents] = useState<LoggedEvent[]>([]);
 
-  function addLoggedEvent(direction: "client" | "server", eventName: string, eventData: Record<string, any>) {
-    const id = eventData.event_id || uuidv4();
+  function addLoggedEvent(direction: "client" | "server", eventName: string, eventData: Record<string, unknown>) {
+    // Safely extract event_id, ensuring it's a string
+    const id = (typeof eventData.event_id === 'string' ? eventData.event_id : null) || uuidv4();
     setLoggedEvents((prev) => [
       ...prev,
       {
@@ -50,7 +52,7 @@ export const EventProvider: FC<PropsWithChildren> = ({ children }) => {
     if (item.type === 'function_call') {
       eventName = `function.${item.name}.${item.status}`;
     }
-    addLoggedEvent('server', eventName, item);
+    addLoggedEvent('server', eventName, item as Record<string, unknown>);
   };
 
   const toggleExpand: EventContextValue['toggleExpand'] = (id) => {

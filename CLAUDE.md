@@ -63,6 +63,38 @@ if (stripePriceId === process.env.NEXT_PUBLIC_STRIPE_BASIC_PRICE_ID?.trim())
 - Null session.current after closing to prevent stale references
 - Check session exists before operations
 
+## Type Safety Patterns
+
+### Pragmatic Type Usage
+Follow these patterns to maintain type safety without over-engineering:
+
+```typescript
+// Use Zod inference for tool parameters
+export async function executeTool(args: z.infer<typeof toolArgsSchema>): Promise<ToolResult>
+
+// Use unknown for data we process but don't control
+logClientEvent: (eventObj: Record<string, unknown>) => void
+
+// Document and suppress when any is required for SDK interop
+// Using 'any' for session metadata to match OpenAI reference implementation
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const session = useRef<RealtimeSession<any> | null>(null);
+```
+
+### Type Narrowing with Unknown
+When accessing properties on `unknown` types:
+```typescript
+// Safe property access pattern
+const id = (typeof eventData.event_id === 'string' ? eventData.event_id : null) || uuidv4();
+```
+
+### When to Use Any
+Only use `any` with documentation for:
+- OpenAI SDK generics (`RealtimeSession<any>`, `OutputGuardrailTripwireTriggered<any>`)
+- SDK methods without exported types (`openai.responses.create`)
+
+Always prefer: specific types > unknown > documented any
+
 ## Token-Based Usage System
 
 Limits defined in `src/lib/config.ts` USAGE_CONFIG object:
