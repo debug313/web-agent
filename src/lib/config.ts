@@ -90,11 +90,12 @@ export function getUserTokenLimit(stripePriceId: string | null | undefined): num
   }
 
   // Check which product they have
-  if (stripePriceId === process.env.NEXT_PUBLIC_STRIPE_BASIC_PRICE_ID) {
+  // Use .trim() to handle any trailing whitespace/newlines in env vars
+  if (stripePriceId === process.env.NEXT_PUBLIC_STRIPE_BASIC_PRICE_ID?.trim()) {
     return USAGE_CONFIG.BASIC_TIER_TOKENS;
   }
 
-  if (stripePriceId === process.env.NEXT_PUBLIC_STRIPE_PRO_PRICE_ID) {
+  if (stripePriceId === process.env.NEXT_PUBLIC_STRIPE_PRO_PRICE_ID?.trim()) {
     return USAGE_CONFIG.PRO_TIER_TOKENS;
   }
 
