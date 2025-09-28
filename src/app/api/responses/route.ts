@@ -28,24 +28,12 @@ export async function POST(req: NextRequest) {
   }
 }
 
-// OpenAI request body interface for responses API
-interface OpenAIRequestBody {
-  model?: string;
-  messages?: unknown[];
-  text?: {
-    format?: {
-      type?: string;
-    };
-  };
-  [key: string]: unknown;
-}
-
-async function structuredResponse(openai: OpenAI, body: OpenAIRequestBody) {
+async function structuredResponse(openai: OpenAI, body: Record<string, unknown>) {
   try {
     const response = await openai.responses.parse({
       ...body,
       stream: false,
-    });
+    } as any);
 
     return NextResponse.json(response);
   } catch (err: unknown) {
@@ -54,12 +42,12 @@ async function structuredResponse(openai: OpenAI, body: OpenAIRequestBody) {
   }
 }
 
-async function textResponse(openai: OpenAI, body: OpenAIRequestBody) {
+async function textResponse(openai: OpenAI, body: Record<string, unknown>) {
   try {
     const response = await openai.responses.create({
       ...body,
       stream: false,
-    });
+    } as any);
 
     return NextResponse.json(response);
   } catch (err: unknown) {

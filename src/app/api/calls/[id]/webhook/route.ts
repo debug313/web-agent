@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { callRegistry, generateCallSummary } from '@/lib/calls';
+import type { CallRecord } from '@/lib/calls/types';
 import { z } from 'zod';
 
 // Ensure Node.js runtime for Vercel deployment
@@ -16,17 +17,6 @@ const webhookSchema = z.object({
   })).optional(),
   error: z.string().optional()
 });
-
-// Call update interface
-interface CallUpdate {
-  status: string;
-  reason?: string;
-  endTime?: number;
-  transcript?: string;
-  summary?: string;
-  answers?: Array<{question: string, answer: string}>;
-  error?: string;
-}
 
 /**
  * POST /api/calls/[id]/webhook
@@ -76,10 +66,10 @@ export async function POST(
     const wasCancelled = call.cancellationRequested === true;
 
     // 5. Update call record based on status and cancellation
-    const updates: CallUpdate = {
+    const updates: Partial<CallRecord> = {
       status: wasCancelled && parsed.data.status === 'completed'
         ? 'cancelled'  // Override status if user cancelled
-        : parsed.data.status
+        : parsed.data.status as CallRecord['status']
     };
 
     // Add reason if cancelled
