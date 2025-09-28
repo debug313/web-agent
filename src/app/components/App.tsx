@@ -94,7 +94,7 @@ export function App({
                   <div className="mb-6 p-4 bg-[#2f2f2f] border border-[#404040] rounded-lg text-left">
                     <div className="text-sm text-[#ececec] font-medium mb-1">Getting Started</div>
                     <div className="text-sm text-[#a0a0a0]">
-                      Press "Connect" and say hello to start the conversation
+                      Press &quot;Connect&quot; and say hello to start the conversation
                     </div>
                   </div>
 
@@ -103,19 +103,19 @@ export function App({
                     <div className="text-sm text-[#a0a0a0] mb-4">Try asking me to:</div>
 
                     <div className="p-3 bg-[#2f2f2f]/50 border border-[#404040]/50 rounded-lg text-left hover:bg-[#2f2f2f] hover:border-[#404040] transition-colors cursor-pointer">
-                      <div className="text-sm text-[#ececec]">"Call this restaurant and make a reservation for 4 people"</div>
+                      <div className="text-sm text-[#ececec]">&quot;Call this restaurant and make a reservation for 4 people&quot;</div>
                     </div>
 
                     <div className="p-3 bg-[#2f2f2f]/50 border border-[#404040]/50 rounded-lg text-left hover:bg-[#2f2f2f] hover:border-[#404040] transition-colors cursor-pointer">
-                      <div className="text-sm text-[#ececec]">"Call this business and ask about their hours"</div>
+                      <div className="text-sm text-[#ececec]">&quot;Call this business and ask about their hours&quot;</div>
                     </div>
 
                     <div className="p-3 bg-[#2f2f2f]/50 border border-[#404040]/50 rounded-lg text-left hover:bg-[#2f2f2f] hover:border-[#404040] transition-colors cursor-pointer">
-                      <div className="text-sm text-[#ececec]">"Look up pizza places near me"</div>
+                      <div className="text-sm text-[#ececec]">&quot;Look up pizza places near me&quot;</div>
                     </div>
 
                     <div className="p-3 bg-[#2f2f2f]/50 border border-[#404040]/50 rounded-lg text-left hover:bg-[#2f2f2f] hover:border-[#404040] transition-colors cursor-pointer">
-                      <div className="text-sm text-[#ececec]">"Prank call my friend and tell him his new Tesla robot is on the way"</div>
+                      <div className="text-sm text-[#ececec]">&quot;Prank call my friend and tell him his new Tesla robot is on the way&quot;</div>
                     </div>
                   </div>
                 </div>
