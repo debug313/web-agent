@@ -152,6 +152,16 @@ function HomeContent() {
   const [userUsage, setUserUsage] = useState<UserUsage | null>(null);
   const [isLoadingAuth, setIsLoadingAuth] = useState(true);
 
+  // Refs to access current auth state in event handlers
+  const userRef = useRef<User | null>(null);
+  const userUsageRef = useRef<UserUsage | null>(null);
+
+  // Update refs whenever state changes
+  useEffect(() => {
+    userRef.current = user;
+    userUsageRef.current = userUsage;
+  }, [user, userUsage]);
+
   // Check auth state and load usage on mount
   useEffect(() => {
     const checkAuthAndLoadUsage = async () => {
@@ -439,7 +449,16 @@ function HomeContent() {
   }, [isConnected, user, userUsage]); // TIMING DISABLED: removed sessionStartTime, usageSeconds from dependencies
   */
 
-  useEffect(() => {
+  // Function to create a new session with all event handlers
+  const createSession = () => {
+    // Clean up any existing session first
+    if (session.current) {
+      console.log('Cleaning up existing session before creating new one');
+      session.current.close();
+      session.current = null;
+    }
+
+    console.log('Creating new RealtimeSession');
     session.current = new RealtimeSession(agent, {
       model: 'gpt-realtime',
       outputGuardrails: guardrails,
@@ -559,9 +578,10 @@ function HomeContent() {
           }
 
           // Check token limits and disconnect if exceeded
+          // Use refs to get current auth state
           let tokenLimit = USAGE_CONFIG.ANONYMOUS_TOKEN_LIMIT;
-          if (user && userUsage) {
-            tokenLimit = getUserTokenLimit(userUsage.stripe_price_id);
+          if (userRef.current && userUsageRef.current) {
+            tokenLimit = getUserTokenLimit(userUsageRef.current.stripe_price_id);
           }
 
           if (updated.total >= tokenLimit) {
@@ -579,7 +599,7 @@ function HomeContent() {
                 type: 'token_limit_reached',
                 totalTokens: updated.total,
                 tokenLimit,
-                isAuthenticated: !!user
+                isAuthenticated: !!userRef.current
               });
             }, 100); // Small delay to ensure state updates complete
           }
@@ -654,6 +674,11 @@ function HomeContent() {
         }
       },
     );
+  };  // End of createSession function
+
+  // Initialize session on mount
+  useEffect(() => {
+    createSession();
 
     // Cleanup function to close session on unmount
     return () => {
@@ -663,7 +688,7 @@ function HomeContent() {
         session.current = null;
       }
     };
-  }, []);  // No dependencies - session should only be created once and persist across auth changes
+  }, []);  // No dependencies - session should only be created once on mount
 
   // Helper function to save token usage to backend
   const saveTokenUsage = async (usage: typeof tokenUsage) => {
@@ -704,12 +729,12 @@ function HomeContent() {
       console.log('  ✓ Total verified - cached tokens correctly excluded');
     }
 
-    console.log('Saving for user:', user?.id || 'anonymous');
+    console.log('Saving for user:', userRef.current?.id || 'anonymous');
     console.log('Timestamp:', new Date().toISOString());
 
     // Show what's being sent to backend
     const payload = {
-      userId: user?.id || null,
+      userId: userRef.current?.id || null,
       tokenUsage: usage,
       timestamp: new Date().toISOString()
     };
@@ -736,7 +761,7 @@ function HomeContent() {
     }
 
     // Also save to localStorage for anonymous users as fallback
-    if (!user) {
+    if (!userRef.current) {
       localStorage.setItem('token_usage', JSON.stringify(usage));
     }
   };
@@ -847,11 +872,29 @@ function HomeContent() {
         remainingTokens: tokenLimit - currentTokens
       });
 
+      // Ensure session exists before attempting to connect
+      if (!session.current) {
+        console.log('No session exists, creating new session before connecting');
+        createSession();
+      }
+
+      // Check again to ensure session was created successfully
+      if (!session.current) {
+        console.error('Failed to create session');
+        logServerEvent({
+          type: 'connection_error',
+          error: 'Failed to create session'
+        });
+        return;
+      }
+
       const token = await getToken();
       try {
-        await session.current?.connect({
+        // Now we can safely connect since session.current exists
+        await session.current.connect({
           apiKey: token,
         });
+        // Only set connected state on successful connection
         setIsConnected(true);
         // TIMING DISABLED: setSessionStartTime(Date.now());
         // TIMING DISABLED: setUsageSeconds(currentUsage);
@@ -863,6 +906,7 @@ function HomeContent() {
         });
       } catch (error) {
         console.error('Error connecting to session', error);
+        // Don't set isConnected true on error
         logServerEvent({
           type: 'connection_error',
           error: error instanceof Error ? error.message : String(error)

@@ -29,7 +29,9 @@
       "Bash(vercel env ls:*)",
       "mcp__supabase__execute_sql",
       "mcp__supabase__apply_migration",
-      "Bash(npm run lint)"
+      "Bash(npm run lint)",
+      "Bash(npx vercel env:*)",
+      "Bash(stripe subscriptions list:*)"
     ]
   },
   "enabledMcpjsonServers": [
