@@ -235,6 +235,14 @@ export function UsageLimitModal({ isOpen, onClose, remainingSeconds, remainingTo
                   </p>
                 </div>
                 <Button
+                  onClick={handleCustomerPortal}
+                  variant="outline"
+                  className="w-full mb-4 text-[#ececec]"
+                  disabled={isLoading}
+                >
+                  Manage Subscription
+                </Button>
+                <Button
                   onClick={onClose}
                   variant="primary"
                   className="w-full text-[#ececec]"
@@ -273,6 +281,13 @@ export function UsageLimitModal({ isOpen, onClose, remainingSeconds, remainingTo
                   >
                     {isLoading ? 'Processing...' : 'Upgrade to Pro'}
                   </Button>
+                  <button
+                    onClick={handleCustomerPortal}
+                    disabled={isLoading}
+                    className="w-full mt-2 text-sm text-[#a0a0a0] hover:text-[#ececec] underline"
+                  >
+                    Manage existing subscription
+                  </button>
                 </div>
                 {error && (
                   <div className="p-3 bg-red-900/20 border border-red-900/50 rounded-lg mb-4">
