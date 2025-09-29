@@ -309,7 +309,7 @@ fastify.register(async (fastify) => {
      */
     function initOpenAIConnection(callId, context, transcript) {
       const temperature = 0.8;
-      const voice = context.persona?.voice || 'marin';
+      const voice = 'marin';  // Default voice for all calls
 
       // Connect to OpenAI Realtime API
       const ws = new WebSocket(`wss://api.openai.com/v1/realtime?model=gpt-realtime&temperature=${temperature}`, {

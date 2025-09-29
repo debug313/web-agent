@@ -19,12 +19,6 @@ export interface CallContext {
   // Caller identity
   callerName?: string;           // Name of person on whose behalf we're calling
   additionalNotes?: string;      // Extra context (e.g., "Party of 4, Saturday 7pm")
-
-  // Dynamic persona configuration
-  persona?: {
-    style: string;                // professional, casual, etc.
-    voice?: string;               // OpenAI voice: alloy, echo, fable, onyx, nova, shimmer
-  };
 }
 
 export interface CallRecord {

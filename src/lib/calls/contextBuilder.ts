@@ -54,24 +54,6 @@ Your objective: ${context.userObjective}
     instructions += '------------------------\n\n';
   }
 
-  // Add persona style if specified
-  if (context.persona) {
-    switch (context.persona.style) {
-      case 'professional':
-        instructions += 'Communication style: Professional and businesslike. Be formal but friendly.\n';
-        break;
-      case 'casual':
-        instructions += 'Communication style: Casual and conversational. Be friendly and relaxed.\n';
-        break;
-      case 'pirate':
-        // Fun example from the Twilio docs
-        instructions += 'Communication style: Speak like a pirate throughout the call! Use pirate vocabulary and accent. Arr!\n';
-        break;
-      default:
-        instructions += `Communication style: ${context.persona.style}\n`;
-    }
-  }
-
   // Add important closing instructions
   instructions += `
 IMPORTANT GUIDELINES:
@@ -107,11 +89,6 @@ export function buildInitialGreeting(context: CallContext): string {
 
   // Check if it's a good time
   greeting += `Is this a good time for a brief conversation?`;
-
-  // Override with persona-specific greeting if needed
-  if (context.persona?.style === 'pirate') {
-    greeting = `Ahoy there! I be an AI assistant, arr! I'm callin' to gather some information for me captain. Be this a good time for a brief parley?`;
-  }
 
   return greeting;
 }

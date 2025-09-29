@@ -60,11 +60,7 @@ const schema = z.object({
   businessName: z.string().max(100).trim().optional(),
   webSearchResults: z.any().optional(),  // Consider adding .max() for safety
   callerName: z.string().max(100).trim().optional(),
-  additionalNotes: z.string().max(500).trim().optional(),
-  persona: z.object({
-    style: z.string(),
-    voice: z.string().optional()
-  }).optional()
+  additionalNotes: z.string().max(500).trim().optional()
 });
 
 export async function POST(req: NextRequest) {
