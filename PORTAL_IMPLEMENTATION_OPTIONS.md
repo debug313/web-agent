@@ -1,5 +1,7 @@
 # Customer Portal Implementation Options
 
+##IMPORTANT - THIS IS AI GENERATED OFFICAL DOCS ARE HERE: docs\stripe_customer_portal_session.md
+
 ## Problem Statement
 Basic tier subscribers cannot upgrade to Pro. The "Upgrade to Pro" button incorrectly calls the portal management function instead of the checkout function.
 
