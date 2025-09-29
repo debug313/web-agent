@@ -266,7 +266,7 @@ export function UsageLimitModal({ isOpen, onClose, remainingSeconds, remainingTo
                     <li>• Priority support</li>
                   </ul>
                   <Button
-                    onClick={handleCustomerPortal}
+                    onClick={() => handleSubscriptionCheckout('pro')}
                     disabled={isLoading}
                     variant="primary"
                     className="w-full mt-4 text-[#ececec]"
