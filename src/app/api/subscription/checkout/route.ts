@@ -266,10 +266,11 @@ export async function GET(req: NextRequest) {
       );
     }
 
-    // Create portal session
+    // Create portal session with configuration ID
     const portalSession = await stripe.billingPortal.sessions.create({
       customer: userUsage.stripe_customer_id,
       return_url: `${process.env.NEXT_PUBLIC_APP_URL || req.headers.get('origin')}/`,
+      configuration: process.env.STRIPE_PORTAL_CONFIG_ID,
     });
 
     // Return portal URL
