@@ -267,9 +267,21 @@ export async function GET(req: NextRequest) {
     }
 
     // Create portal session with configuration ID
+    // Build return URL with proper scheme
+    let returnUrl = process.env.NEXT_PUBLIC_APP_URL;
+    if (!returnUrl) {
+      const origin = req.headers.get('origin');
+      if (origin && origin.startsWith('http')) {
+        returnUrl = origin;
+      } else {
+        // Fallback to hardcoded production URL if nothing else works
+        returnUrl = 'https://web-agent-one.vercel.app';
+      }
+    }
+
     const portalSession = await stripe.billingPortal.sessions.create({
       customer: userUsage.stripe_customer_id,
-      return_url: `${process.env.NEXT_PUBLIC_APP_URL || req.headers.get('origin')}/`,
+      return_url: returnUrl,
       configuration: process.env.STRIPE_PORTAL_CONFIG_ID,
     });
 
