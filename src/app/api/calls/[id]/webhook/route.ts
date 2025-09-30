@@ -33,7 +33,7 @@ export async function POST(
 
     // 2. Verify bridge authentication
     const bridgeSecret = req.headers.get('x-bridge-secret');
-    if (!bridgeSecret || bridgeSecret !== process.env.BRIDGE_SECRET) {
+    if (!bridgeSecret || bridgeSecret.trim() !== process.env.BRIDGE_SECRET?.trim()) {
       console.warn('Webhook authentication failed for call:', id);
       return NextResponse.json(
         { error: 'Unauthorized' },

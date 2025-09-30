@@ -69,7 +69,7 @@ fastify.post('/start-call', async (request, reply) => {
   try {
     // CRITICAL: Verify authentication (Fastify lowercases headers)
     const bridgeSecret = request.headers['x-bridge-secret'];
-    if (!bridgeSecret || bridgeSecret !== BRIDGE_SECRET) {
+    if (!bridgeSecret || bridgeSecret.trim() !== BRIDGE_SECRET.trim()) {
       console.warn('Unauthorized call attempt');
       return reply.status(401).send({ error: 'Unauthorized' });
     }
@@ -129,7 +129,7 @@ fastify.post('/cancel-call', async (request, reply) => {
   try {
     // CRITICAL: Verify authentication
     const bridgeSecret = request.headers['x-bridge-secret'];
-    if (!bridgeSecret || bridgeSecret !== BRIDGE_SECRET) {
+    if (!bridgeSecret || bridgeSecret.trim() !== BRIDGE_SECRET.trim()) {
       console.warn('Unauthorized cancel attempt');
       return reply.status(401).send({ error: 'Unauthorized' });
     }
