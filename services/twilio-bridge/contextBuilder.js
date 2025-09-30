@@ -12,7 +12,7 @@ export function buildDynamicInstructions(context) {
   let instructions = '';
 
   // STEP 1: CONTEXT - Who you're calling
-  instructions += `You are making an outbound call to ${context.businessName || context.phoneNumber}.
+  instructions += `You are making an outbound call to ${context.contactName || context.phoneNumber}.
 
 `;
 
@@ -120,8 +120,8 @@ export function buildInitialGreeting(context) {
   /*
   let greeting = '';
 
-  if (context.businessName) {
-    greeting = `Hello! I'm an AI assistant calling ${context.businessName}. `;
+  if (context.contactName) {
+    greeting = `Hello! I'm an AI assistant calling ${context.contactName}. `;
   } else {
     greeting = `Hello! I'm an AI assistant making this call. `;
   }
@@ -151,7 +151,7 @@ export function generateCallSummary(transcript, context) {
   // For MVP, return a simple summary
   // In production, this would parse the transcript more intelligently
 
-  const summary = `Call to ${context.businessName || context.phoneNumber} regarding: ${context.userObjective}. ` +
+  const summary = `Call to ${context.contactName || context.phoneNumber} regarding: ${context.userObjective}. ` +
                    `Call completed at ${new Date().toISOString()}.`;
 
   // Try to extract answers to specific questions

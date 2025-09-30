@@ -9,7 +9,7 @@ import { z } from 'zod';
 // Schema for makePhoneCall tool
 const makePhoneCallSchema = z.object({
   phoneNumber: z.string().describe('Phone number in E.164 format (e.g., +14155551234)'),
-  businessName: z.string().nullable().describe('Name of the business being called'),
+  contactName: z.string().nullable().describe('Name of the person or business being called (optional)'),
   objective: z.string().describe('The purpose of the call - what information to gather'),
   questions: z.array(z.string()).describe('Specific questions to ask during the call'),
   callerName: z.string().nullable().describe('Name of the person on whose behalf you are calling'),
@@ -152,7 +152,7 @@ export const makePhoneCall = tool({
         logEvent({
           type: 'phone_call.start',
           phoneNumber: params.phoneNumber,
-          businessName: params.businessName,
+          contactName: params.contactName,
           objective: params.objective
         });
       }
@@ -162,7 +162,7 @@ export const makePhoneCall = tool({
         phoneNumber: params.phoneNumber,
         userObjective: params.objective,
         specificQuestions: params.questions,
-        businessName: params.businessName,
+        contactName: params.contactName,
         conversationHistory: conversationHistory,  // Now guaranteed to be non-empty
         callerName: params.callerName,
         additionalNotes: params.additionalNotes
@@ -210,7 +210,7 @@ export const makePhoneCall = tool({
         callId: result.callId,
         sid: result.sid,  // Include Twilio SID for tracking
         status: result.status,
-        message: result.message || `Calling ${params.businessName || params.phoneNumber}. I\'ll check the status shortly.`
+        message: result.message || `Calling ${params.contactName || params.phoneNumber}. I\'ll check the status shortly.`
       });
 
     } catch (error) {
@@ -306,7 +306,7 @@ export const checkCallStatus = tool({
           });
         }
 
-        let resultMessage = `The call to ${callData.businessName || callData.phoneNumber} has been completed.`;
+        let resultMessage = `The call to ${callData.contactName || callData.phoneNumber} has been completed.`;
 
         if (callData.summary) {
           resultMessage += `\n\nSummary: ${callData.summary}`;

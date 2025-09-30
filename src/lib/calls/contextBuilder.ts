@@ -14,7 +14,7 @@ export function buildDynamicInstructions(context: CallContext): string {
   let instructions = '';
 
   // Start with critical disclosure (TCPA compliance)
-  instructions += `You are making an outbound call to ${context.businessName || context.phoneNumber}.
+  instructions += `You are making an outbound call to ${context.contactName || context.phoneNumber}.
 
 CRITICAL: Always disclose you are an AI assistant at the beginning of the call. Say something like "Hi, this is an AI assistant calling on behalf of [user name/purpose]."
 
@@ -78,8 +78,8 @@ REMEMBER: You're calling on behalf of someone seeking information. Be helpful bu
 export function buildInitialGreeting(context: CallContext): string {
   let greeting = '';
 
-  if (context.businessName) {
-    greeting = `Hello! I'm an AI assistant calling ${context.businessName}. `;
+  if (context.contactName) {
+    greeting = `Hello! I'm an AI assistant calling ${context.contactName}. `;
   } else {
     greeting = `Hello! I'm an AI assistant making this call. `;
   }
@@ -104,7 +104,7 @@ export function generateCallSummary(
   // For MVP, return a simple summary
   // In production, this would parse the transcript more intelligently
 
-  const summary = `Call to ${context.businessName || context.phoneNumber} regarding: ${context.userObjective}. ` +
+  const summary = `Call to ${context.contactName || context.phoneNumber} regarding: ${context.userObjective}. ` +
                    `Call completed at ${new Date().toISOString()}.`;
 
   // Try to extract answers to specific questions

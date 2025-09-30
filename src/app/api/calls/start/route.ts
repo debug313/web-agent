@@ -57,10 +57,10 @@ const schema = z.object({
     .min(1, 'Conversation history is required')
     .max(10000, 'Conversation history exceeds 10,000 characters')
     .trim(),  // Required with strict validation
-  businessName: z.string().max(100).trim().optional(),
+  contactName: z.string().max(100).trim().nullable().optional(),
   webSearchResults: z.any().optional(),  // Consider adding .max() for safety
-  callerName: z.string().max(100).trim().optional(),
-  additionalNotes: z.string().max(500).trim().optional()
+  callerName: z.string().max(100).trim().nullable().optional(),
+  additionalNotes: z.string().max(500).trim().nullable().optional()
 });
 
 export async function POST(req: NextRequest) {
@@ -170,7 +170,7 @@ export async function POST(req: NextRequest) {
       callId,
       sid: bridgeResponse.sid,  // Include SID in response for client tracking
       status: 'calling',
-      message: `Initiating call to ${parsed.data.businessName || parsed.data.phoneNumber}`
+      message: `Initiating call to ${parsed.data.contactName || parsed.data.phoneNumber}`
     });
 
   } catch (error) {

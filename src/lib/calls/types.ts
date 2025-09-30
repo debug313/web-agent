@@ -12,8 +12,8 @@ export interface CallContext {
   // Browser session context
   conversationHistory: string;   // From browser RealtimeAgent session
 
-  // Optional business context
-  businessName?: string;
+  // Optional contact context
+  contactName?: string;           // Name of person/business being called
   webSearchResults?: unknown;    // Previous research from web tools
 
   // Caller identity
@@ -48,7 +48,7 @@ export interface CallRecord {
 // Type for call summary to pass between sessions
 export interface CallSummary {
   id: string;
-  businessName?: string;
+  contactName?: string;
   phoneNumber: string;
   date: number;
   summary: string;

@@ -34,7 +34,7 @@ export async function GET(
       sid: call.sid,  // Include Twilio SID for external reference
       status: call.status,
       phoneNumber: call.context.phoneNumber,
-      businessName: call.context.businessName,
+      contactName: call.context.contactName,
       startTime: call.startTime,
       endTime: call.endTime,
       duration: call.endTime ? call.endTime - call.startTime : undefined,
