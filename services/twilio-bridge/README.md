@@ -144,7 +144,7 @@ Initiates an outbound call.
   "to": "+14155551234",
   "context": {
     "phoneNumber": "+14155551234",
-    "businessName": "Pizza Place",
+    "contactName": "Pizza Place",
     "userObjective": "Check if they have gluten-free options",
     "specificQuestions": ["Do you have gluten-free pizza?"],
     "conversationHistory": "user: Find pizza places...",

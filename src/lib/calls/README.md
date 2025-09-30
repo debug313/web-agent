@@ -53,7 +53,7 @@ The system is integrated via the `makePhoneCall` tool in the Realtime agent:
 // Automatically called when user says "call..."
 {
   phoneNumber: '+14155551234',
-  businessName: 'Pizza Palace',
+  contactName: 'Pizza Palace',
   userObjective: 'Ask about gluten-free options',
   specificQuestions: ['Do you have gluten-free pizza?'],
   conversationHistory: 'Previous chat context...'

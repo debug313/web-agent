@@ -132,7 +132,7 @@ const selectedBusiness = results[userSelection];
 // Make the call with business context
 await makePhoneCall({
   phoneNumber: selectedBusiness.phone,
-  businessName: selectedBusiness.title,
+  contactName: selectedBusiness.title,
   objective: "Ask about hours and availability",
   questions: ["What are your hours?", "Do you take walk-ins?"]
 });

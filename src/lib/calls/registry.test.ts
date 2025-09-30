@@ -18,7 +18,7 @@ function testCallRegistry() {
       'Do you take reservations?'
     ],
     conversationHistory: 'User wants to visit for dinner',
-    businessName: 'Test Restaurant'
+    contactName: 'Test Restaurant'
   };
 
   const callId = callRegistry.create(context);
@@ -29,7 +29,7 @@ function testCallRegistry() {
   console.log('✓ Retrieved call:', {
     id: call?.id,
     status: call?.status,
-    businessName: call?.context.businessName
+    contactName: call?.context.contactName
   });
 
   // Test 3: Update the call
