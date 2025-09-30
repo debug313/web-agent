@@ -4,6 +4,10 @@ import { callRegistry } from '@/lib/calls';
 // Ensure Node.js runtime for Vercel deployment
 export const runtime = 'nodejs';
 
+// Force dynamic rendering for Vercel to recognize [id] routes
+export const dynamic = 'force-dynamic';
+export const dynamicParams = true;
+
 /**
  * GET /api/calls/[id]
  * Poll the status of a phone call
@@ -17,10 +21,19 @@ export async function GET(
     // Await params (Next.js 15 requirement)
     const { id } = await params;
 
+    // Debug logging to diagnose 404 issues
+    const stats = callRegistry.getStats();
+    console.log(`[DEBUG] GET /api/calls/${id} - Request received`);
+    console.log(`[DEBUG] Registry stats:`, JSON.stringify(stats));
+    console.log(`[DEBUG] Looking for call ID: ${id}`);
+
     // Get the call record from registry
     const call = callRegistry.get(id);
+    console.log(`[DEBUG] Call found: ${!!call}`, call ? `status: ${call.status}` : 'N/A');
 
     if (!call) {
+      console.error(`[DEBUG] Call not found in registry for ID: ${id}`);
+      console.error(`[DEBUG] Total calls in registry: ${stats.total}`);
       return NextResponse.json(
         { error: 'Call not found' },
         { status: 404 }

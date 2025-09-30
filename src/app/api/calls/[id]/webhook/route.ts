@@ -6,6 +6,10 @@ import { z } from 'zod';
 // Ensure Node.js runtime for Vercel deployment
 export const runtime = 'nodejs';
 
+// Force dynamic rendering for Vercel to recognize [id] routes
+export const dynamic = 'force-dynamic';
+export const dynamicParams = true;
+
 // Webhook payload validation schema
 const webhookSchema = z.object({
   status: z.enum(['in-progress', 'completed', 'failed']),
@@ -31,6 +35,11 @@ export async function POST(
     // 1. Await params (Next.js 15 requirement)
     const { id } = await params;
 
+    // Debug logging
+    const stats = callRegistry.getStats();
+    console.log(`[DEBUG] POST /api/calls/${id}/webhook - Request received`);
+    console.log(`[DEBUG] Registry stats:`, JSON.stringify(stats));
+
     // 2. Verify bridge authentication
     const bridgeSecret = req.headers.get('x-bridge-secret');
     if (!bridgeSecret || bridgeSecret.trim() !== process.env.BRIDGE_SECRET?.trim()) {
@@ -42,8 +51,13 @@ export async function POST(
     }
 
     // 3. Get the call record
+    console.log(`[DEBUG] Looking for call ID in webhook: ${id}`);
     const call = callRegistry.get(id);
+    console.log(`[DEBUG] Call found in webhook: ${!!call}`, call ? `status: ${call.status}` : 'N/A');
+
     if (!call) {
+      console.error(`[DEBUG] Webhook: Call not found for ID: ${id}`);
+      console.error(`[DEBUG] Total calls in registry: ${stats.total}`);
       return NextResponse.json(
         { error: 'Call not found' },
         { status: 404 }

@@ -100,6 +100,12 @@ export async function POST(req: NextRequest) {
     // No cast needed - types are now properly aligned!
     const callId = callRegistry.create(parsed.data);
 
+    // Debug logging
+    const stats = callRegistry.getStats();
+    console.log(`[DEBUG] Call created with ID: ${callId}`);
+    console.log(`[DEBUG] Registry stats after creation:`, JSON.stringify(stats));
+    console.log(`[DEBUG] Call details:`, parsed.data.phoneNumber, parsed.data.contactName);
+
     // 4. Send to bridge WITH AUTH
     const BRIDGE_URL = process.env.TWILIO_BRIDGE_URL;
     const BRIDGE_SECRET = process.env.BRIDGE_SECRET;

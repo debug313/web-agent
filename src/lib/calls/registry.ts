@@ -153,6 +153,9 @@ class CallRegistry {
 // Export singleton instance
 export const callRegistry = new CallRegistry();
 
+// Debug logging for registry initialization
+console.log('[DEBUG] CallRegistry singleton initialized at:', new Date().toISOString());
+
 // Optional: Set up periodic cleanup (every hour)
 if (typeof setInterval !== 'undefined') {
   setInterval(() => {
