@@ -124,12 +124,22 @@ export const webSearch = tool({
         message += 'Which one would you like to know more about or call?';
       }
 
-      // Return with backgroundResult to avoid blocking speech
-      return backgroundResult({
+      // OLD: Used backgroundResult which prevents automatic AI response
+      // This caused the AI to stay silent after getting search results
+      // because backgroundResult tells the SDK "don't trigger a response yet"
+      // return backgroundResult({
+      //   provider: searchResult.provider,
+      //   results: searchResult.results,
+      //   message: message
+      // });
+
+      // NEW: Return directly to trigger immediate AI response
+      // The AI will speak the results right away instead of staying silent
+      return {
         provider: searchResult.provider,
         results: searchResult.results,
         message: message
-      });
+      };
 
     } catch (error) {
       console.error('Error in webSearch tool:', error);
