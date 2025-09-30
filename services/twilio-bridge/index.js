@@ -238,11 +238,17 @@ fastify.register(async (fastify) => {
 
       // Convert buffer to string
       const message = buffer.toString();
-      console.log(`[MSG ${messageCount}] Converted from buffer:`, message);
+
+      // NOTE: Removed per-message logging to avoid Railway rate limit
+      // 'media' events arrive 50+ times/sec during active audio streaming
 
       try {
         const data = JSON.parse(message);
-        console.log(`[MSG ${messageCount}] Parsed:`, JSON.stringify(data, null, 2));
+
+        // Log only important events (not media packets)
+        if (data.event !== 'media') {
+          console.log(`[TWILIO EVENT] ${data.event} (message #${messageCount})`);
+        }
 
         switch (data.event) {
           case 'start':
@@ -374,10 +380,8 @@ fastify.register(async (fastify) => {
         try {
           const response = JSON.parse(data);
 
-          // Add debug logging for ALL OpenAI events (only in debug mode)
-          if (DEBUG_MODE) {
-            console.log(`[OPENAI EVENT] Type: ${response.type}`);
-          }
+          // NOTE: Removed per-event type logging to avoid Railway rate limit
+          // Audio deltas fire 50+ times/sec causing 500+ logs/sec during calls
 
           // Handle conversation item lifecycle events for user transcript retrieval
           // Trigger retrieve on multiple events as SDK does
@@ -385,9 +389,7 @@ fastify.register(async (fastify) => {
               response.type === 'conversation.item.input_audio_transcription.completed' ||
               response.type === 'conversation.item.truncated') {
 
-            if (DEBUG_MODE) {
-              console.log(`[ITEM EVENT] ${response.type} - Item: ${response.item?.id || response.item_id}, role: ${response.item?.role}`);
-            }
+            // NOTE: Removed per-item debug logging - still keeping functional logs below
 
             // Get item_id from different event structures
             const itemId = response.item?.id || response.item_id;
