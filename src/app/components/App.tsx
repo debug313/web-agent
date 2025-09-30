@@ -144,7 +144,7 @@ export function App({
                   onClick={onSendText}
                   disabled={!isConnected || !userText.trim()}
                   variant="primary"
-                  className="px-6 text-sm text-[#ececec]"
+                  className="px-6 text-sm text-gray-900"
                 >
                   Send
                 </Button>
