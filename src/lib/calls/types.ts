@@ -13,12 +13,12 @@ export interface CallContext {
   conversationHistory: string;   // From browser RealtimeAgent session
 
   // Optional contact context
-  contactName?: string;           // Name of person/business being called
+  contactName?: string | null;           // Name of person/business being called
   webSearchResults?: unknown;    // Previous research from web tools
 
   // Caller identity
-  callerName?: string;           // Name of person on whose behalf we're calling
-  additionalNotes?: string;      // Extra context (e.g., "Party of 4, Saturday 7pm")
+  callerName?: string | null;           // Name of person on whose behalf we're calling
+  additionalNotes?: string | null;      // Extra context (e.g., "Party of 4, Saturday 7pm")
 }
 
 export interface CallRecord {
@@ -48,7 +48,7 @@ export interface CallRecord {
 // Type for call summary to pass between sessions
 export interface CallSummary {
   id: string;
-  contactName?: string;
+  contactName?: string | null;
   phoneNumber: string;
   date: number;
   summary: string;
