@@ -49,11 +49,16 @@ export function FunctionCallMessage({ message }: FunctionCallMessageProps) {
             </div>
           </div>
 
-          <div className="bg-[#fafafa] rounded-xl py-2 ml-4 mt-2">
+          <details className="bg-[#fafafa] rounded-xl py-2 ml-4 mt-2">
+            <summary className="cursor-pointer text-xs text-gray-600 hover:text-gray-900 px-6 py-2 select-none">
+              Click to view details
+            </summary>
             <div className="max-h-96 overflow-y-scroll text-xs border-b mx-6 p-2">
+              <div className="text-gray-500 font-medium mb-1">Parameters:</div>
               <pre className="text-gray-900">{input}</pre>
             </div>
             <div className="max-h-80 overflow-y-scroll mx-6 p-2 text-xs">
+              <div className="text-gray-500 font-medium mb-1">Result:</div>
               {output ? (
                 <pre className="text-gray-900">{output}</pre>
               ) : (
@@ -62,7 +67,7 @@ export function FunctionCallMessage({ message }: FunctionCallMessageProps) {
                 </div>
               )}
             </div>
-          </div>
+          </details>
         </div>
       </div>
     </div>
