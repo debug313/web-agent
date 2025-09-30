@@ -3,6 +3,9 @@ import { callRegistry } from '@/lib/calls';
 import { CallContext } from '@/lib/calls/types';
 import { z } from 'zod';
 
+// Debug logging for module loading
+console.log(`[DEBUG-MODULE] start/route.ts loaded. Registry exists: ${!!callRegistry}`);
+
 // Ensure Node.js runtime for Vercel deployment
 export const runtime = 'nodejs';
 
@@ -98,13 +101,34 @@ export async function POST(req: NextRequest) {
 
     // 3. Create call record
     // No cast needed - types are now properly aligned!
-    const callId = callRegistry.create(parsed.data);
+    console.log(`[DEBUG-START] About to call callRegistry.create()`);
+    let callId: string;
+    try {
+      callId = callRegistry.create(parsed.data);
+      console.log(`[DEBUG-START] callRegistry.create() returned ID: ${callId}`);
+    } catch (error) {
+      console.error(`[DEBUG-START] Error calling callRegistry.create():`, error);
+      throw error;
+    }
 
     // Debug logging
-    const stats = callRegistry.getStats();
+    console.log(`[DEBUG-START] About to call callRegistry.getStats()`);
+    let stats;
+    try {
+      stats = callRegistry.getStats();
+      console.log(`[DEBUG-START] getStats() returned:`, JSON.stringify(stats));
+    } catch (error) {
+      console.error(`[DEBUG-START] Error calling getStats():`, error);
+    }
+
     console.log(`[DEBUG] Call created with ID: ${callId}`);
     console.log(`[DEBUG] Registry stats after creation:`, JSON.stringify(stats));
     console.log(`[DEBUG] Call details:`, parsed.data.phoneNumber, parsed.data.contactName);
+
+    // Additional verification
+    console.log(`[DEBUG-START] Verifying call exists in registry...`);
+    const verifyCall = callRegistry.get(callId);
+    console.log(`[DEBUG-START] Call verification result: ${!!verifyCall}`);
 
     // 4. Send to bridge WITH AUTH
     const BRIDGE_URL = process.env.TWILIO_BRIDGE_URL;

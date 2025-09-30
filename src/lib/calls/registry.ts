@@ -13,7 +13,11 @@ class CallRegistry {
    * Create a new call record
    */
   create(context: CallContext): string {
+    console.log(`[DEBUG-REGISTRY] create() called with context:`, JSON.stringify(context));
+    console.log(`[DEBUG-REGISTRY] Current registry size before create: ${this.calls.size}`);
+
     const id = `call_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+    console.log(`[DEBUG-REGISTRY] Generated call ID: ${id}`);
 
     const callRecord: CallRecord = {
       id,
@@ -23,6 +27,12 @@ class CallRegistry {
     };
 
     this.calls.set(id, callRecord);
+    console.log(`[DEBUG-REGISTRY] Call record added to map. New size: ${this.calls.size}`);
+
+    // Verify it was actually added
+    const verifyAdded = this.calls.get(id);
+    console.log(`[DEBUG-REGISTRY] Verification - call exists after add: ${!!verifyAdded}`);
+
     return id;
   }
 
@@ -62,7 +72,14 @@ class CallRegistry {
    * Get a call record by ID
    */
   get(id: string): CallRecord | undefined {
-    return this.calls.get(id);
+    console.log(`[DEBUG-REGISTRY] get() called for ID: ${id}`);
+    console.log(`[DEBUG-REGISTRY] Current registry size: ${this.calls.size}`);
+    console.log(`[DEBUG-REGISTRY] All call IDs in registry:`, Array.from(this.calls.keys()));
+
+    const call = this.calls.get(id);
+    console.log(`[DEBUG-REGISTRY] Found call: ${!!call}`);
+
+    return call;
   }
 
   /**

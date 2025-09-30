@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { callRegistry } from '@/lib/calls';
 
+// Debug logging for module loading
+console.log(`[DEBUG-MODULE] [id]/route.ts loaded. Registry exists: ${!!callRegistry}`);
+
 // Ensure Node.js runtime for Vercel deployment
 export const runtime = 'nodejs';
 
