@@ -5,24 +5,11 @@
 
 // Usage limits configuration
 export const USAGE_CONFIG = {
-  // Free tier limits (in seconds)
-  ANONYMOUS_LIMIT: Number(process.env.NEXT_PUBLIC_ANONYMOUS_LIMIT || 30),
-  EMAIL_BONUS: Number(process.env.NEXT_PUBLIC_EMAIL_BONUS || 30),
-
-  // Subscription tiers (seconds per month)
-  BASIC_TIER_SECONDS: Number(process.env.NEXT_PUBLIC_BASIC_SECONDS || 1800), // 30 minutes
-  PRO_TIER_SECONDS: Number(process.env.NEXT_PUBLIC_PRO_SECONDS || 3600),     // 60 minutes
-
   // Token limits (for token-based tracking) - MVP testing values
   ANONYMOUS_TOKEN_LIMIT: Number(process.env.NEXT_PUBLIC_ANONYMOUS_TOKEN_LIMIT || 2000),  // Initial anonymous limit
   EMAIL_BONUS_TOKENS: Number(process.env.NEXT_PUBLIC_EMAIL_BONUS_TOKENS || 1000),       // +1000 after email (3000 total)
   BASIC_TIER_TOKENS: Number(process.env.NEXT_PUBLIC_BASIC_TOKENS || 4000), // Basic: 3000 free + 1000 bonus = 4000 total
   PRO_TIER_TOKENS: Number(process.env.NEXT_PUBLIC_PRO_TOKENS || 4500),     // Pro: 3000 free + 1500 bonus = 4500 total
-
-  // Get total free tier seconds (anonymous + email bonus)
-  get TOTAL_FREE_SECONDS() {
-    return this.ANONYMOUS_LIMIT + this.EMAIL_BONUS;
-  },
 
   // Get total free tier tokens
   get TOTAL_FREE_TOKENS() {
@@ -44,24 +31,6 @@ export const STRIPE_CONFIG = {
     return !!(this.BASIC_PRICE_ID && this.PRO_PRICE_ID && this.PUBLISHABLE_KEY);
   }
 };
-
-// Helper function to get seconds granted based on subscription status
-export function getSecondsGrantedForTier(tier: 'free' | 'active' | 'cancelled', subscriptionLevel?: 'basic' | 'pro'): number {
-  if (tier === 'free' || tier === 'cancelled') {
-    return USAGE_CONFIG.TOTAL_FREE_SECONDS;
-  }
-
-  if (tier === 'active' && subscriptionLevel === 'pro') {
-    return USAGE_CONFIG.PRO_TIER_SECONDS;
-  }
-
-  if (tier === 'active' && subscriptionLevel === 'basic') {
-    return USAGE_CONFIG.BASIC_TIER_SECONDS;
-  }
-
-  // Default to free tier if something is misconfigured
-  return USAGE_CONFIG.TOTAL_FREE_SECONDS;
-}
 
 // Helper function to get tokens granted based on subscription status
 export function getTokensGrantedForTier(tier: 'free' | 'active' | 'cancelled', subscriptionLevel?: 'basic' | 'pro'): number {

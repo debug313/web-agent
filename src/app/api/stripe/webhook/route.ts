@@ -101,16 +101,13 @@ export async function POST(req: NextRequest) {
         const priceId = subscription.items.data[0]?.price.id;
 
         // Determine tier based on price ID
-        let secondsGranted = USAGE_CONFIG.TOTAL_FREE_SECONDS;
         let tokensGranted = USAGE_CONFIG.TOTAL_FREE_TOKENS;
         let tier = 'basic';
 
         if (priceId === process.env.STRIPE_PRO_PRICE_ID) {
-          secondsGranted = USAGE_CONFIG.PRO_TIER_SECONDS;
           tokensGranted = USAGE_CONFIG.PRO_TIER_TOKENS;
           tier = 'pro';
         } else if (priceId === process.env.STRIPE_BASIC_PRICE_ID) {
-          secondsGranted = USAGE_CONFIG.BASIC_TIER_SECONDS;
           tokensGranted = USAGE_CONFIG.BASIC_TIER_TOKENS;
           tier = 'basic';
         }
@@ -123,7 +120,6 @@ export async function POST(req: NextRequest) {
             subscription_status: 'active',  // LEGACY: kept for compatibility, price_id is the real tier tracker
             stripe_customer_id: session.customer as string,
             stripe_price_id: priceId,  // Store the price ID for tier identification (PRIMARY)
-            total_seconds_granted: secondsGranted,
             total_tokens_granted: tokensGranted,
             updated_at: new Date().toISOString()
           })
@@ -165,13 +161,11 @@ export async function POST(req: NextRequest) {
         const { error: updateError } = await serverSupabase2
           .from('user_usage')
           .update({
-            seconds_used: 0, // Reset time-based usage
             // Reset all token usage for the new billing cycle
             text_input_tokens: 0,
             text_output_tokens: 0,
             audio_input_tokens: 0,
             audio_output_tokens: 0,
-            // Reset cached tokens too - remove later if not using
             text_input_cached_tokens: 0,
             audio_input_cached_tokens: 0,
             updated_at: new Date().toISOString()
@@ -181,7 +175,7 @@ export async function POST(req: NextRequest) {
         if (updateError) {
           console.error('Failed to reset user usage:', updateError);
         } else {
-          console.log(`Usage reset for customer ${customerId} after renewal (tokens and seconds cleared)`);
+          console.log(`Usage reset for customer ${customerId} after renewal (tokens cleared)`);
         }
         break;
       }
@@ -227,7 +221,6 @@ export async function POST(req: NextRequest) {
           .update({
             subscription_status: 'cancelled',  // LEGACY: kept for compatibility
             stripe_price_id: null,  // Clear the price ID when subscription is cancelled (PRIMARY)
-            total_seconds_granted: USAGE_CONFIG.TOTAL_FREE_SECONDS, // Back to free tier
             total_tokens_granted: USAGE_CONFIG.TOTAL_FREE_TOKENS, // Back to free tier tokens
             updated_at: new Date().toISOString()
           })
