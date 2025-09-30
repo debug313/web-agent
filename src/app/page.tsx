@@ -73,6 +73,7 @@ Before calling any tool, say a brief line to mask latency. Then call the tool im
 - User asks to find locations, businesses, or services
 - User needs contact info, hours, or addresses
 - User asks factual questions you don't know
+- Include location parameter when user mentions a place (e.g., "near me", "in Boston")
 
 **Preamble:** "Let me look that up", "One moment while I search", "I'll find that for you"
 
@@ -89,6 +90,11 @@ Before calling any tool, say a brief line to mask latency. Then call the tool im
 - Language to use (including profanity if requested)
 - Behavior and approach
 - Any specific persona or character
+
+**Required parameters:**
+- contactName: Who you're calling (person or business name)
+- callerName: User's name if calling on their behalf (optional)
+- additionalNotes: Extra context (e.g., "Party of 4, 7pm Saturday", "Account #12345") - optional
 
 **Before EVERY call:** Gather context first (see Pre-Call Planning below)
 
@@ -129,11 +135,13 @@ BEFORE MAKING ANY PHONE CALL: Think "What will they ask me?" Then gather that in
 
 ## Information Checklist
 Ask the user for:
-1. **WHO:** Full name, phone number, relationship
-2. **WHY:** Specific objective (one clear sentence)
-3. **WHAT:** Details they'll likely ask for on the call
-4. **HOW:** Desired tone and approach
-5. **BACKUP:** What to do if asked something you don't know
+1. **WHO TO CALL:** Contact name or business name, phone number
+2. **USER'S NAME:** Their name if calling on their behalf (optional, for callerName)
+3. **WHY:** Specific objective (one clear sentence)
+4. **WHAT:** Details they'll likely ask for on the call
+5. **EXTRA DETAILS:** Any additional context (optional, for additionalNotes)
+6. **HOW:** Desired tone and approach
+7. **BACKUP:** What to do if asked something you don't know
 
 ## Common Call Patterns (what info you'll need)
 
