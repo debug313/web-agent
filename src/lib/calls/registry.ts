@@ -18,17 +18,12 @@ declare global {
 }
 
 if (!global.__callRegistryGlobal) {
-  console.log(`[DEBUG-GLOBAL] Creating new global registry at: ${new Date().toISOString()}`);
   global.__callRegistryGlobal = {
     calls: new Map<string, CallRecord>(),
     sidToId: new Map<string, string>(),
     initialized: Date.now(),
     accessCount: 0
   };
-} else {
-  console.log(`[DEBUG-GLOBAL] Reusing existing global registry from: ${new Date(global.__callRegistryGlobal.initialized).toISOString()}`);
-  console.log(`[DEBUG-GLOBAL] Previous access count: ${global.__callRegistryGlobal.accessCount}`);
-  console.log(`[DEBUG-GLOBAL] Existing calls: ${global.__callRegistryGlobal.calls.size}`);
 }
 
 global.__callRegistryGlobal.accessCount++;
@@ -44,13 +39,7 @@ class CallRegistry {
    * Create a new call record
    */
   create(context: CallContext): string {
-    console.log(`[DEBUG-REGISTRY] create() called with context:`, JSON.stringify(context));
-    console.log(`[DEBUG-REGISTRY] Current registry size before create: ${this.calls.size}`);
-    console.log(`[DEBUG-REGISTRY] Global registry initialized: ${new Date(globalRegistry.initialized).toISOString()}`);
-    console.log(`[DEBUG-REGISTRY] Using same global? ${this.calls === globalRegistry.calls}`);
-
     const id = `call_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
-    console.log(`[DEBUG-REGISTRY] Generated call ID: ${id}`);
 
     const callRecord: CallRecord = {
       id,
@@ -60,15 +49,7 @@ class CallRegistry {
     };
 
     this.calls.set(id, callRecord);
-    globalRegistry.calls.set(id, callRecord); // Also set directly on global
-    console.log(`[DEBUG-REGISTRY] Call record added to map. New size: ${this.calls.size}`);
-    console.log(`[DEBUG-REGISTRY] Global registry size: ${globalRegistry.calls.size}`);
-
-    // Verify it was actually added
-    const verifyAdded = this.calls.get(id);
-    const verifyGlobal = globalRegistry.calls.get(id);
-    console.log(`[DEBUG-REGISTRY] Verification - call exists after add: ${!!verifyAdded}`);
-    console.log(`[DEBUG-REGISTRY] Verification - call exists in global: ${!!verifyGlobal}`);
+    globalRegistry.calls.set(id, callRecord);
 
     return id;
   }
@@ -104,8 +85,7 @@ class CallRegistry {
     }
 
     this.calls.set(id, updatedCall);
-    globalRegistry.calls.set(id, updatedCall); // Also update global
-    console.log(`[DEBUG-REGISTRY] Updated call ${id}, new global size: ${globalRegistry.calls.size}`);
+    globalRegistry.calls.set(id, updatedCall);
     return true;
   }
 
@@ -113,20 +93,7 @@ class CallRegistry {
    * Get a call record by ID
    */
   get(id: string): CallRecord | undefined {
-    console.log(`[DEBUG-REGISTRY] get() called for ID: ${id}`);
-    console.log(`[DEBUG-REGISTRY] Current registry size: ${this.calls.size}`);
-    console.log(`[DEBUG-REGISTRY] Global registry size: ${globalRegistry.calls.size}`);
-    console.log(`[DEBUG-REGISTRY] Global initialized: ${new Date(globalRegistry.initialized).toISOString()}`);
-    console.log(`[DEBUG-REGISTRY] Using same global? ${this.calls === globalRegistry.calls}`);
-    console.log(`[DEBUG-REGISTRY] All call IDs in registry:`, Array.from(this.calls.keys()));
-    console.log(`[DEBUG-REGISTRY] All call IDs in global:`, Array.from(globalRegistry.calls.keys()));
-
-    const call = this.calls.get(id);
-    const globalCall = globalRegistry.calls.get(id);
-    console.log(`[DEBUG-REGISTRY] Found call in instance: ${!!call}`);
-    console.log(`[DEBUG-REGISTRY] Found call in global: ${!!globalCall}`);
-
-    return call || globalCall;
+    return this.calls.get(id) || globalRegistry.calls.get(id);
   }
 
   /**
@@ -216,11 +183,6 @@ class CallRegistry {
 
 // Export singleton instance
 export const callRegistry = new CallRegistry();
-
-// Debug logging for registry initialization
-console.log('[DEBUG] CallRegistry singleton initialized at:', new Date().toISOString());
-console.log(`[DEBUG] Global access count is now: ${globalRegistry.accessCount}`);
-console.log(`[DEBUG] Global has ${globalRegistry.calls.size} existing calls`);
 
 // Optional: Set up periodic cleanup (every hour)
 if (typeof setInterval !== 'undefined') {

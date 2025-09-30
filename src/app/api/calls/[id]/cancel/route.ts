@@ -4,10 +4,6 @@ import { callRegistry } from '@/lib/calls';
 // Ensure Node.js runtime for Vercel deployment
 export const runtime = 'nodejs';
 
-// Force dynamic rendering for Vercel to recognize [id] routes
-export const dynamic = 'force-dynamic';
-export const dynamicParams = true;
-
 // Simple rate limiting for cancellation endpoint
 const cancelAttempts = new Map<string, { count: number; resetAt: number }>();
 
