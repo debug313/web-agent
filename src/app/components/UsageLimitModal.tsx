@@ -269,7 +269,7 @@ export function UsageLimitModal({ isOpen, onClose, remainingSeconds, remainingTo
                     <span className="bg-blue-500 text-white text-xs px-2 py-1 rounded">Recommended</span>
                   </div>
                   <ul className="text-sm text-[#a0a0a0] space-y-1">
-                    <li>• +500 additional tokens (4,500 total)</li>
+                    <li>• 2.5x more usage than Basic</li>
                     <li>• Everything in Basic</li>
                     <li>• Priority support</li>
                   </ul>
@@ -326,10 +326,10 @@ export function UsageLimitModal({ isOpen, onClose, remainingSeconds, remainingTo
                   </div>
                 </div>
                 <ul className="text-sm text-[#a0a0a0] space-y-1">
-                  <li>• +1,000 additional tokens</li>
-                  <li>• 4,000 tokens total per month</li>
+                  <li>• 4x more usage than free tier</li>
                   <li>• WebRTC voice chat</li>
-                  <li>• Phone calling & Web search</li>
+                  <li>• Phone calling & web search</li>
+                  <li>• Email support</li>
                 </ul>
                 <Button
                   onClick={() => handleSubscriptionCheckout('basic')}
@@ -355,8 +355,7 @@ export function UsageLimitModal({ isOpen, onClose, remainingSeconds, remainingTo
                   <span className="bg-blue-500 text-white text-xs px-2 py-1 rounded">Popular</span>
                 </div>
                 <ul className="text-sm text-[#a0a0a0] space-y-1">
-                  <li>• +1,500 additional tokens</li>
-                  <li>• 4,500 tokens total per month</li>
+                  <li>• 10x more usage than free tier</li>
                   <li>• Everything in Basic</li>
                   <li>• Priority support</li>
                 </ul>
