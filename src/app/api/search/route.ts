@@ -39,12 +39,37 @@ function normalizeTavilyResults(tavilyResults: TavilyResult[]): BusinessSearchRe
     const addressMatch = result.content?.match(/\d+[\w\s]+(?:Street|St|Avenue|Ave|Road|Rd|Boulevard|Blvd|Lane|Ln|Drive|Dr|Court|Ct|Place|Pl|Square|Plaza|Park)[,.\s]+[\w\s]+,?\s*[A-Z]{2}?\s*\d{5}?/i);
     const address = addressMatch ? addressMatch[0].trim() : undefined;
 
+    // Use content first (more complete), fallback to snippet
+    // Limit to 800 chars to balance detail vs. token usage
+    let snippetText = result.content || result.snippet || '';
+
+    // Try to parse if it looks like JSON data (common for API results)
+    if (snippetText.trim().startsWith('{') || snippetText.trim().startsWith('[')) {
+      try {
+        // Handle Python-style dicts (single quotes) by converting to JSON
+        const jsonString = snippetText.replace(/'/g, '"');
+        const parsed = JSON.parse(jsonString);
+        // Pretty print with 2 space indent, limited depth
+        snippetText = JSON.stringify(parsed, null, 2);
+      } catch {
+        // If parse fails, use original text
+      }
+    }
+
+    // Truncate if needed
+    if (snippetText.length > 800) {
+      snippetText = snippetText.substring(0, 797) + '...';
+    }
+
+    // Clean up snippet: normalize whitespace but preserve newlines for JSON
+    const cleanSnippet = snippetText.trim();
+
     return {
-      title: result.title || 'Unknown Business',
+      title: result.title || 'Search Result',
       url: result.url,
       address: address,
       phone: phone ? `+1${phone}` : undefined,  // Format as E.164 if found
-      snippet: result.snippet || result.content?.substring(0, 200) || '',
+      snippet: cleanSnippet,
       source: 'tavily'
     };
   });

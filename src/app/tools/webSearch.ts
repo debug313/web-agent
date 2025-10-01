@@ -4,13 +4,13 @@ import type { SearchResponse } from '@/lib/search/types';
 
 /**
  * Web Search tool for the Realtime agent
- * Enables searching for businesses with structured results
+ * Enables searching for current information including businesses, weather, news, and facts
  */
 
 // Schema for webSearch tool parameters
 const webSearchSchema = z.object({
-  query: z.string().describe('What to search for (e.g., "pizza restaurants", "auto repair shops")'),
-  location: z.string().nullable().describe('Location context (e.g., "San Francisco", "downtown")'),
+  query: z.string().describe('What to search for (e.g., "current weather", "pizza restaurants", "latest news", "auto repair shops")'),
+  location: z.string().nullable().describe('Location context (e.g., "San Francisco", "Rockwall Texas", "downtown")'),
   maxResults: z.number().min(1).max(10).nullable().describe('Maximum number of results to return (1-10, default 5)')
 });
 
@@ -18,12 +18,13 @@ const webSearchSchema = z.object({
 type WebSearchParams = z.infer<typeof webSearchSchema>;
 
 /**
- * Tool to search for businesses and return structured information
- * Returns name, address, phone, and URL when available
+ * Tool to search the web for current information
+ * Can find businesses, weather, news, facts, and other real-time data
+ * Returns structured results with titles, snippets, URLs, and contact info when available
  */
 export const webSearch = tool({
   name: 'webSearch',
-  description: 'Search for businesses and return name, address, phone, and URL. Use this when the user asks to find businesses or services.',
+  description: 'Search the web for current information including businesses, weather, news, events, or any factual data. Use this whenever the user needs real-time or current information that requires looking up.',
   parameters: webSearchSchema,
   execute: async (params: WebSearchParams, details?: unknown) => {
     try {
@@ -87,41 +88,43 @@ export const webSearch = tool({
         });
       }
 
-      // Format results for voice output
+      // Format results - present data cleanly, let AI interpret and respond naturally
       let message = '';
 
       if (searchResult.results.length === 0) {
-        message = `I couldn't find any results for "${params.query}"`;
+        message = `No results found for "${params.query}"`;
         if (params.location) {
-          message += ` near ${params.location}`;
+          message += ` in ${params.location}`;
         }
-        message += '. Try a different search term or location.';
       } else {
-        message = `I found ${searchResult.results.length} result${searchResult.results.length > 1 ? 's' : ''}`;
+        message = `Search results for "${params.query}"`;
         if (params.location) {
-          message += ` near ${params.location}`;
+          message += ` in ${params.location}`;
         }
-        message += ':\n\n';
+        message += `:\n\n`;
 
+        // Present all results with available data
         searchResult.results.forEach((result, index) => {
           message += `${index + 1}. ${result.title}\n`;
-          if (result.address) {
-            message += `   Address: ${result.address}\n`;
-          }
-          if (result.phone) {
-            message += `   Phone: ${result.phone}\n`;
-          }
+
           if (result.snippet) {
-            // Truncate snippet for voice output
-            const shortSnippet = result.snippet.length > 100
-              ? result.snippet.substring(0, 97) + '...'
-              : result.snippet;
-            message += `   ${shortSnippet}\n`;
+            message += `${result.snippet}\n`;
           }
+
+          if (result.address) {
+            message += `Address: ${result.address}\n`;
+          }
+
+          if (result.phone) {
+            message += `Phone: ${result.phone}\n`;
+          }
+
+          if (result.url) {
+            message += `URL: ${result.url}\n`;
+          }
+
           message += '\n';
         });
-
-        message += 'Which one would you like to know more about or call?';
       }
 
       // OLD: Used backgroundResult which prevents automatic AI response
