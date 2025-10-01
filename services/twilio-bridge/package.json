@@ -6,15 +6,22 @@
   "type": "module",
   "scripts": {
     "start": "node index.js",
-    "dev": "node --watch index.js"
+    "dev": "node --watch index.js",
+    "start:sdk": "node index-sdk.js",
+    "dev:sdk": "node --watch index-sdk.js"
   },
   "dependencies": {
     "fastify": "^4.25.2",
     "@fastify/formbody": "^7.4.0",
     "@fastify/websocket": "^8.3.1",
-    "ws": "^8.16.0",
     "twilio": "^4.20.0",
-    "dotenv": "^16.3.1"
+    "dotenv": "^16.3.1",
+    "@openai/agents": "^0.1.7",
+    "@openai/agents-extensions": "^0.1.5"
+  },
+  "_legacy_dependencies": {
+    "_comment": "These dependencies are for the legacy index.js implementation",
+    "ws": "^8.16.0"
   },
   "engines": {
     "node": ">=18.0.0"

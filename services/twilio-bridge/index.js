@@ -1,9 +1,10 @@
 import Fastify from 'fastify';
-import WebSocket from 'ws';
 import dotenv from 'dotenv';
 import fastifyFormBody from '@fastify/formbody';
 import fastifyWs from '@fastify/websocket';
 import twilio from 'twilio';
+import { RealtimeAgent, RealtimeSession } from '@openai/agents/realtime';
+import { TwilioRealtimeTransportLayer } from '@openai/agents-extensions';
 
 // Load environment variables
 dotenv.config();
@@ -55,7 +56,7 @@ import { buildDynamicInstructions, buildInitialGreeting } from './contextBuilder
 // Root route for health check
 fastify.get('/', async (request, reply) => {
   reply.send({
-    message: 'Twilio Bridge Service is running!',
+    message: 'Twilio Bridge Service is running! (SDK-based implementation)',
     status: 'healthy',
     timestamp: new Date().toISOString()
   });
@@ -191,29 +192,21 @@ fastify.post('/cancel-call', async (request, reply) => {
 
 /**
  * WebSocket /media-stream
- * Handles bidirectional audio streaming between Twilio and OpenAI
+ * SDK-based implementation using TwilioRealtimeTransportLayer
+ * Handles bidirectional audio streaming with automatic interruption handling
  */
 fastify.register(async (fastify) => {
-  fastify.get('/media-stream', { websocket: true }, (connection, req) => {
-    console.log('Client connected to media stream');
-    console.log('Connection type:', typeof connection);
-    console.log('Connection keys:', Object.keys(connection));
-
-    // Debug: Check the actual socket
-    const socket = connection.socket || connection;
-    console.log('Socket type:', typeof socket);
-    console.log('Socket readyState:', socket.readyState);
+  fastify.get('/media-stream', { websocket: true }, async (connection, req) => {
+    console.log('[SDK] Client connected to media stream');
 
     // Per-connection state
     let connectionCallId = null;
     let connectionTranscript = [];
-    let openAiWs = null;
-    let streamSid = null;
-    let callStartTime = Date.now();
-    let messageCount = 0;
     let webhookSent = false;  // Idempotency flag for webhook dispatch
+    let session = null;
+    let callStartTime = Date.now();
 
-    // Token usage tracking
+    // Token usage tracking (will be extracted from session.usage at end)
     let tokenUsage = {
       textInput: 0,
       textInputCached: 0,
@@ -224,69 +217,34 @@ fastify.register(async (fastify) => {
       total: 0
     };
 
-    // Debug: Try multiple event patterns
-    console.log('Setting up message handlers...');
+    try {
+      // Create Twilio transport layer
+      // This handles all audio routing and automatic interruption handling
+      const twilioTransport = new TwilioRealtimeTransportLayer({
+        twilioWebSocket: connection,
+      });
 
-    // Try error event
-    connection.on('error', (error) => {
-      console.log('[ERROR EVENT] WebSocket error:', error);
-    });
+      // Listen for Twilio events to extract callId from stream start
+      twilioTransport.on('*', (event) => {
+        if (event.type === 'twilio_message') {
+          const twilioMsg = event.message;
 
-    // Handle incoming messages from Twilio - using 'data' event for buffer handling
-    connection.on('data', (buffer) => {
-      messageCount++;
+          // Extract callId from start event
+          if (twilioMsg.event === 'start' && !connectionCallId) {
+            connectionCallId = twilioMsg.start.customParameters?.callId;
+            console.log(`[SDK] Stream started for callId: ${connectionCallId}`);
+          }
 
-      // Convert buffer to string
-      const message = buffer.toString();
+          // Log non-media events
+          if (twilioMsg.event !== 'media' && twilioMsg.event !== 'mark') {
+            console.log(`[SDK] Twilio event: ${twilioMsg.event}`);
+          }
 
-      // NOTE: Removed per-message logging to avoid Railway rate limit
-      // 'media' events arrive 50+ times/sec during active audio streaming
-
-      try {
-        const data = JSON.parse(message);
-
-        // Log only important events (not media packets)
-        if (data.event !== 'media') {
-          console.log(`[TWILIO EVENT] ${data.event} (message #${messageCount})`);
-        }
-
-        switch (data.event) {
-          case 'start':
-            // Extract callId from custom parameters
-            connectionCallId = data.start.customParameters?.callId;
-            streamSid = data.start.streamSid;
-
-            console.log(`Stream started for callId: ${connectionCallId}`);
-
-            // Initialize OpenAI connection for this call
-            if (connectionCallId) {
-              const context = callContexts.get(connectionCallId);
-              if (context) {
-                openAiWs = initOpenAIConnection(connectionCallId, context, connectionTranscript);
-              } else {
-                console.error(`No context found for callId: ${connectionCallId}`);
-              }
-            }
-            break;
-
-          case 'media':
-            // Forward audio from Twilio to OpenAI
-            if (openAiWs && openAiWs.readyState === WebSocket.OPEN) {
-              const audioAppend = {
-                type: 'input_audio_buffer.append',
-                audio: data.media.payload
-              };
-              openAiWs.send(JSON.stringify(audioAppend));
-            }
-            break;
-
-          case 'stop':
-            console.log(`Stream stopped for callId: ${connectionCallId}`);
+          // Handle stream stop event for webhook
+          if (twilioMsg.event === 'stop') {
+            console.log(`[SDK] Stream stopped for callId: ${connectionCallId}`);
             console.log(`[WEBHOOK] Checking conditions - webhookSent: ${webhookSent}, callId: ${connectionCallId}, transcript length: ${connectionTranscript.length}`);
 
-            // Send webhook if not already sent (idempotency check)
-            // Commented out transcript length requirement - send even if empty
-            // if (!webhookSent && connectionCallId && connectionTranscript.length > 0) {
             if (!webhookSent && connectionCallId) {
               console.log(`[WEBHOOK] Sending webhook for callId: ${connectionCallId} (transcript items: ${connectionTranscript.length})`);
               webhookSent = true;
@@ -294,261 +252,175 @@ fastify.register(async (fastify) => {
             } else {
               console.log(`[WEBHOOK] Not sending - already sent or no callId`);
             }
-
-            // Close OpenAI connection if still open
-            if (openAiWs && openAiWs.readyState === WebSocket.OPEN) {
-              openAiWs.close();
-            }
-            break;
-
-          default:
-            // console.log('Received event:', data.event);
-            break;
+          }
         }
-      } catch (error) {
-        console.error('Error processing Twilio message:', error);
+      });
+
+      // Wait a moment for callId to be extracted, then create agent with context
+      await new Promise(resolve => setTimeout(resolve, 100));
+
+      // Get context for this call
+      const context = connectionCallId ? callContexts.get(connectionCallId) : null;
+
+      if (!context) {
+        console.error(`[SDK] No context found for callId: ${connectionCallId}`);
+        // Continue anyway with default context to avoid breaking the call
       }
-    });
 
-    /**
-     * Initialize OpenAI WebSocket connection for this call
-     */
-    function initOpenAIConnection(callId, context, transcript) {
-      const temperature = 0.8;
-      const voice = 'marin';  // Default voice for all calls
+      // Create agent with dynamic instructions based on call context
+      const agent = new RealtimeAgent({
+        name: 'Phone Assistant',
+        instructions: context ? buildDynamicInstructions(context) : 'You are a helpful AI assistant.',
+      });
 
-      // Connect to OpenAI Realtime API
-      const ws = new WebSocket(`wss://api.openai.com/v1/realtime?model=gpt-realtime&temperature=${temperature}`, {
-        headers: {
-          Authorization: `Bearer ${OPENAI_API_KEY}`,
+      // Create session with Twilio transport
+      session = new RealtimeSession(agent, {
+        transport: twilioTransport,
+        model: 'gpt-realtime',
+        config: {
+          audio: {
+            output: {
+              voice: 'marin'  // Default voice for all calls
+            }
+          },
+          transcription: {
+            model: 'gpt-4o-mini-transcribe'
+          }
         }
       });
 
-      // Handle OpenAI connection open
-      ws.on('open', () => {
-        console.log(`Connected to OpenAI for callId: ${callId}`);
+      // Listen for history updates to extract transcripts
+      // This fires when conversation items are added/updated
+      session.on('history_updated', (history) => {
+        // Extract new transcript items from history
+        // History is an array of RealtimeItem objects
+        for (const item of history) {
+          // Check if this item is already in our transcript
+          const alreadyRecorded = connectionTranscript.some(t =>
+            t.itemId === item.id
+          );
 
-        // Send session configuration with context injection
-        const sessionUpdate = {
-          type: 'session.update',
-          session: {
-            type: 'realtime',
-            model: 'gpt-realtime',
-            output_modalities: ['audio'],
-            audio: {
-              input: {
-                format: { type: 'audio/pcmu' },
-                turn_detection: { type: 'server_vad' },
-                transcription: { model: 'gpt-4o-mini-transcribe' }
-              },
-              output: {
-                format: { type: 'audio/pcmu' },
-                voice: voice
-              }
-            },
-            // THIS IS THE CRITICAL LINE 257 - Context injection!
-            instructions: buildDynamicInstructions(context)
-          }
-        };
+          if (alreadyRecorded) continue;
 
-        ws.send(JSON.stringify(sessionUpdate));
-
-        // Get initial greeting for the AI
-        const greeting = buildInitialGreeting(context);
-
-        // Have the AI speak first
-        const initialMessage = {
-          type: 'conversation.item.create',
-          item: {
-            type: 'message',
-            role: 'user',
-            content: [
-              {
-                type: 'input_text',
-                text: `Please greet the person who answered and say: "${greeting}"`
-              }
-            ]
-          }
-        };
-
-        ws.send(JSON.stringify(initialMessage));
-        ws.send(JSON.stringify({ type: 'response.create' }));
-      });
-
-      // Handle messages from OpenAI
-      ws.on('message', (data) => {
-        try {
-          const response = JSON.parse(data);
-
-          // NOTE: Removed per-event type logging to avoid Railway rate limit
-          // Audio deltas fire 50+ times/sec causing 500+ logs/sec during calls
-
-          // Handle conversation item lifecycle events for user transcript retrieval
-          // Trigger retrieve on multiple events as SDK does
-          if (response.type === 'conversation.item.done' ||
-              response.type === 'conversation.item.input_audio_transcription.completed' ||
-              response.type === 'conversation.item.truncated') {
-
-            // NOTE: Removed per-item debug logging - still keeping functional logs below
-
-            // Get item_id from different event structures
-            const itemId = response.item?.id || response.item_id;
-            const isUser = response.item?.role === 'user' || response.type === 'conversation.item.input_audio_transcription.completed';
-
-            // If it's a user message or transcription completed, retrieve it
-            if (isUser && itemId) {
-              console.log(`[RETRIEVE] Requesting full item for user message: ${itemId}`);
-              ws.send(JSON.stringify({
-                type: 'conversation.item.retrieve',
-                item_id: itemId
-              }));
-            }
-          }
-
-          // Store ONLY final user transcripts, not deltas or audio blobs
-          // This matches the assistant transcript pattern for clean, minimal storage
-          if (response.type === 'conversation.item.retrieved') {
-            console.log(`[RETRIEVED] Got item: ${response.item?.id}, role: ${response.item?.role}`);
-
-            if (response.item?.role === 'user') {
-              // Extract transcript from input_audio content
-              const inputAudio = response.item?.content?.find(c => c.type === 'input_audio');
-              if (inputAudio?.transcript) {
-                console.log(`[USER TRANSCRIPT] "${inputAudio.transcript}"`);
-                transcript.push({
+          // Extract user messages
+          if (item.role === 'user') {
+            // Look for input_audio with transcript
+            for (const content of item.content || []) {
+              if (content.type === 'input_audio' && content.transcript) {
+                console.log(`[SDK USER TRANSCRIPT] "${content.transcript}"`);
+                connectionTranscript.push({
                   type: 'user_transcript',
                   timestamp: new Date().toISOString(),
                   speaker: 'user',
-                  text: inputAudio.transcript
+                  text: content.transcript,
+                  itemId: item.id  // Track to prevent duplicates
                 });
-                console.log(`[TRANSCRIPT] Current length: ${transcript.length}`);
               }
             }
           }
 
-          // Store ONLY final transcripts, not delta events
-          // This reduces webhook payload size significantly
-          if (response.type === 'response.output_audio_transcript.done') {
-            // Store assistant's final transcript
-            const text = response.transcript;
-            if (text) {
-              console.log(`[ASSISTANT TRANSCRIPT] "${text}"`);
-              transcript.push({
-                type: 'assistant_transcript',
-                timestamp: new Date().toISOString(),
-                speaker: 'assistant',
-                text: text
-              });
-            }
-          }
-
-          // Also handle text output for future text modality support
-          if (response.type === 'response.output_text.done') {
-            const text = response.text;
-            if (text) {
-              console.log(`[ASSISTANT TEXT] "${text}"`);
-              transcript.push({
-                type: 'assistant_text',
-                timestamp: new Date().toISOString(),
-                speaker: 'assistant',
-                text: text
-              });
-            }
-          }
-
-          // Track token usage from response.done
-          if (response.type === 'response.done' && response.response?.usage) {
-            const usage = response.response.usage;
-
-            // Try detailed breakdown first
-            if (usage.input_token_details || usage.output_token_details) {
-              const inputDetails = usage.input_token_details || {};
-              const outputDetails = usage.output_token_details || {};
-
-              // IMPORTANT: input tokens are CUMULATIVE (replace, don't sum)
-              tokenUsage.textInput = inputDetails.text_tokens || 0;
-              tokenUsage.audioInput = inputDetails.audio_tokens || 0;
-
-              // Cached tokens are a SUBSET of the above, not additional!
-              // Store for billing info but DON'T add to total
-              tokenUsage.textInputCached = inputDetails.cached_tokens || 0;
-              tokenUsage.audioInputCached = 0; // Would be in cached_tokens_details
-
-              // Output tokens are PER-RESPONSE (sum them)
-              tokenUsage.textOutput += outputDetails.text_tokens || 0;
-              tokenUsage.audioOutput += outputDetails.audio_tokens || 0;
-            }
-            // Fallback to simple totals
-            else if (usage.input_tokens !== undefined && usage.output_tokens !== undefined) {
-              // Input is cumulative - REPLACE
-              tokenUsage.audioInput = usage.input_tokens;
-              tokenUsage.textInput = 0; // Reset text since we only have total
-
-              // Output is per-response - SUM
-              tokenUsage.audioOutput += usage.output_tokens;
-            }
-
-            // Calculate total: DON'T include cached (they're already in text/audio)
-            tokenUsage.total = tokenUsage.textInput + tokenUsage.audioInput +
-                              tokenUsage.textOutput + tokenUsage.audioOutput;
-
-            if (DEBUG_MODE) {
-              console.log(`[TOKEN USAGE] Total: ${tokenUsage.total}, Audio: ${tokenUsage.audioInput}/${tokenUsage.audioOutput}`);
-            }
-          }
-
-          // Handle audio output from OpenAI
-          if (response.type === 'response.output_audio.delta' && response.delta) {
-            // Send audio back to Twilio
-            const audioMessage = {
-              event: 'media',
-              streamSid: streamSid,
-              media: {
-                payload: response.delta  // Already base64 encoded, no conversion needed!
+          // Extract assistant messages
+          if (item.role === 'assistant') {
+            // Look for audio or text content
+            for (const content of item.content || []) {
+              if (content.type === 'audio' && content.transcript) {
+                console.log(`[SDK ASSISTANT TRANSCRIPT] "${content.transcript}"`);
+                connectionTranscript.push({
+                  type: 'assistant_transcript',
+                  timestamp: new Date().toISOString(),
+                  speaker: 'assistant',
+                  text: content.transcript,
+                  itemId: item.id  // Track to prevent duplicates
+                });
+              } else if (content.type === 'text' && content.text) {
+                console.log(`[SDK ASSISTANT TEXT] "${content.text}"`);
+                connectionTranscript.push({
+                  type: 'assistant_text',
+                  timestamp: new Date().toISOString(),
+                  speaker: 'assistant',
+                  text: content.text,
+                  itemId: item.id  // Track to prevent duplicates
+                });
               }
-            };
-            socket.send(JSON.stringify(audioMessage));
+            }
           }
+        }
 
-          // Log specific events
-          if (response.type === 'session.updated') {
-            console.log('OpenAI session updated:', response);
-          }
-
-          if (response.type === 'error') {
-            console.error('OpenAI error:', response);
-          }
-
-        } catch (error) {
-          console.error('Error processing OpenAI message:', error);
+        if (DEBUG_MODE) {
+          console.log(`[SDK] Transcript updated, total items: ${connectionTranscript.length}`);
         }
       });
 
-      // Handle OpenAI connection close
-      ws.on('close', () => {
-        console.log(`Disconnected from OpenAI for callId: ${callId}`);
+      // Listen for audio_interrupted events (for logging/debugging)
+      session.on('audio_interrupted', () => {
+        console.log('[SDK] Audio interrupted - user speaking');
       });
 
-      // Handle OpenAI errors
-      ws.on('error', (error) => {
-        console.error('OpenAI WebSocket error:', error);
+      // Listen for transport events to track raw OpenAI events if needed
+      session.on('transport_event', (event) => {
+        // Log important events only (not audio deltas)
+        if (event.type && !event.type.includes('audio.delta') && !event.type.includes('audio_transcript.delta')) {
+          if (DEBUG_MODE) {
+            console.log(`[SDK TRANSPORT] ${event.type}`);
+          }
+        }
       });
 
-      return ws;
+      // Connect to OpenAI Realtime API
+      await session.connect({
+        apiKey: OPENAI_API_KEY,
+      });
+
+      console.log(`[SDK] Connected to OpenAI for callId: ${connectionCallId}`);
+
+      // Send initial greeting if we have context
+      if (context) {
+        const greeting = buildInitialGreeting(context);
+        await session.sendMessage(`Please greet the person who answered and say: "${greeting}"`);
+        console.log(`[SDK] Sent initial greeting for callId: ${connectionCallId}`);
+      }
+
+    } catch (error) {
+      console.error('[SDK] Error initializing session:', error);
+      // Don't close connection yet, let Twilio handle
     }
 
     // Handle connection close
-    connection.on('close', () => {
-      console.log('Client disconnected from media stream');
+    connection.on('close', async () => {
+      console.log('[SDK] Client disconnected from media stream');
 
-      // Close OpenAI connection if it exists
-      if (openAiWs && openAiWs.readyState === WebSocket.OPEN) {
-        openAiWs.close();
+      // Extract final token usage from session
+      if (session && session.usage) {
+        const usage = session.usage;
+
+        // Map SDK usage to our token tracking format
+        tokenUsage.textInput = usage.inputTokens || 0;
+        tokenUsage.textOutput = usage.outputTokens || 0;
+        tokenUsage.total = usage.totalTokens || 0;
+
+        // Note: SDK doesn't break down audio vs text tokens in the same way
+        // For now, treat all as audio tokens since this is voice-only
+        tokenUsage.audioInput = usage.inputTokens || 0;
+        tokenUsage.audioOutput = usage.outputTokens || 0;
+        tokenUsage.textInput = 0;
+        tokenUsage.textOutput = 0;
+
+        if (DEBUG_MODE) {
+          console.log(`[SDK TOKEN USAGE] Total: ${tokenUsage.total}, Input: ${tokenUsage.audioInput}, Output: ${tokenUsage.audioOutput}`);
+        }
       }
 
-      // Send transcript back to Next.js if not already sent (idempotency check)
-      // Commented out transcript length requirement - send even if empty
-      // if (!webhookSent && connectionCallId && connectionTranscript.length > 0) {
+      // Close OpenAI session if still open
+      if (session) {
+        try {
+          await session.close();
+          console.log(`[SDK] Closed OpenAI session for callId: ${connectionCallId}`);
+        } catch (error) {
+          console.error('[SDK] Error closing session:', error);
+        }
+      }
+
+      // Send transcript back to Next.js if not already sent
       if (!webhookSent && connectionCallId) {
         console.log(`[WEBHOOK] Sending webhook on close for callId: ${connectionCallId} (transcript items: ${connectionTranscript.length})`);
         webhookSent = true;
@@ -563,7 +435,7 @@ fastify.register(async (fastify) => {
 
     // Handle connection errors
     connection.on('error', (error) => {
-      console.error('WebSocket error:', error);
+      console.error('[SDK] WebSocket error:', error);
     });
   });
 });
@@ -671,7 +543,7 @@ const start = async () => {
       host: '0.0.0.0'  // Listen on all interfaces
     });
 
-    console.log(`Twilio Bridge Service running on port ${PORT}`);
+    console.log(`Twilio Bridge Service (SDK) running on port ${PORT}`);
     console.log(`Domain configured as: ${DOMAIN}`);
     console.log(`Webhook URL: ${NEXT_APP_URL}`);
 
