@@ -399,9 +399,17 @@ fastify.register(async (fastify) => {
       // Send initial greeting if we have context
       if (context) {
         const greeting = buildInitialGreeting(context);
-        // Send greeting directly without double-wrapping instruction
+        // Send greeting as a user message (conversation.item.create)
         await session.sendMessage(greeting);
-        console.log(`[SDK] Sent initial greeting for callId: ${connectionCallId}`);
+
+        // CRITICAL: Trigger AI response (for outbound calls where AI speaks first)
+        // This is the SDK equivalent of sending { type: 'response.create' }
+        // Same pattern used in our WebRTC implementation (src/app/websocket/page.tsx:189)
+        session.transport?.sendEvent({
+          type: 'response.create'
+        });
+
+        console.log(`[SDK] Triggered initial AI response for callId: ${connectionCallId}`);
       }
 
     } catch (error) {
