@@ -312,6 +312,13 @@ fastify.register(async (fastify) => {
         }
       });
 
+      // CRITICAL: Handle errors to prevent crashes
+      // Without this, unhandled errors crash the entire service and end the call
+      session.on('error', (error) => {
+        console.error('[SDK] Session error:', error);
+        // Log but don't crash - allow call to continue if possible
+      });
+
       // Listen for history updates to extract transcripts
       // This fires when conversation items are added/updated
       session.on('history_updated', (history) => {
@@ -396,15 +403,13 @@ fastify.register(async (fastify) => {
 
       console.log(`[SDK] Connected to OpenAI for callId: ${connectionCallId}`);
 
-      // Send initial greeting if we have context
+      // Trigger AI to speak first (for outbound calls)
       if (context) {
-        const greeting = buildInitialGreeting(context);
-        // Send greeting as a user message (conversation.item.create)
-        await session.sendMessage(greeting);
-
-        // CRITICAL: Trigger AI response (for outbound calls where AI speaks first)
-        // This is the SDK equivalent of sending { type: 'response.create' }
-        // Same pattern used in our WebRTC implementation (src/app/websocket/page.tsx:189)
+        // The instructions already tell the AI exactly what to say:
+        // - "Start speaking immediately"
+        // - "Hi, is this [contactName]?"
+        // We just need to trigger the response - no user message needed
+        // This avoids race condition where sendMessage() auto-triggers AND we manually trigger
         session.transport?.sendEvent({
           type: 'response.create'
         });
