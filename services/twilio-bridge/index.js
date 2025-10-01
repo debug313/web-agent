@@ -410,16 +410,30 @@ fastify.register(async (fastify) => {
 
       // Trigger AI to speak first (for outbound calls)
       if (context) {
-        // The instructions already tell the AI exactly what to say:
-        // - "Start speaking immediately"
-        // - "Hi, is this [contactName]?"
-        // We just need to trigger the response - no user message needed
-        // This avoids race condition where sendMessage() auto-triggers AND we manually trigger
+        const greeting = buildInitialGreeting(context);
+
+        // Pattern from legacy and Twilio tutorial: conversation.item.create THEN response.create
+        // Using transport.sendEvent for both avoids SDK auto-trigger behavior
+
+        // Step 1: Add conversation item (AI needs something to respond to)
+        session.transport?.sendEvent({
+          type: 'conversation.item.create',
+          item: {
+            type: 'message',
+            role: 'user',
+            content: [{
+              type: 'input_text',
+              text: greeting
+            }]
+          }
+        });
+
+        // Step 2: Trigger response manually
         session.transport?.sendEvent({
           type: 'response.create'
         });
 
-        console.log(`[SDK] Triggered initial AI response for callId: ${connectionCallId}`);
+        console.log(`[SDK] Sent conversation item and triggered response for callId: ${connectionCallId}`);
       }
 
     } catch (error) {
