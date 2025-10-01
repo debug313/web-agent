@@ -98,6 +98,7 @@ export async function POST(req: NextRequest) {
 
     // 3. Create call record
     const callId = callRegistry.create(parsed.data);
+    console.log(`[CALL START] Created call record with ID: ${callId}`);
 
     // 4. Send to bridge WITH AUTH
     const BRIDGE_URL = process.env.TWILIO_BRIDGE_URL;

@@ -399,7 +399,8 @@ fastify.register(async (fastify) => {
       // Send initial greeting if we have context
       if (context) {
         const greeting = buildInitialGreeting(context);
-        await session.sendMessage(`Please greet the person who answered and say: "${greeting}"`);
+        // Send greeting directly without double-wrapping instruction
+        await session.sendMessage(greeting);
         console.log(`[SDK] Sent initial greeting for callId: ${connectionCallId}`);
       }
 

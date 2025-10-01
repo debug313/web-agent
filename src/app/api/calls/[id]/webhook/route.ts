@@ -44,6 +44,11 @@ export async function POST(
     // 3. Get the call record
     const call = callRegistry.get(id);
     if (!call) {
+      // Enhanced logging to diagnose 404 issues
+      const stats = callRegistry.getStats();
+      console.error(`[WEBHOOK 404] Call ID not found: ${id}`);
+      console.error(`[WEBHOOK 404] Registry stats:`, JSON.stringify(stats));
+      console.error(`[WEBHOOK 404] This could indicate: (1) Cold start cleared registry, (2) Call was deleted, or (3) ID mismatch`);
       return NextResponse.json(
         { error: 'Call not found' },
         { status: 404 }
