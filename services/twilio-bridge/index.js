@@ -221,8 +221,20 @@ fastify.register(async (fastify) => {
     // TwilioRealtimeTransportLayer expects Node's ws WebSocket, not Fastify's wrapper
     const rawSocket = connection.socket || connection;
 
-    // CRITICAL FIX: Extract callId from Twilio BEFORE creating agent
-    // We need callId to get context for dynamic instructions
+    // CRITICAL: Create Twilio transport layer IMMEDIATELY
+    // Per SDK docs: "Speed is the name of the game... create your TwilioRealtimeTransportLayer
+    // instance as soon as you have a reference to the WebSocket connection"
+    // Transport MUST be created before start event fires to capture streamSid
+    let twilioTransport;
+
+    try {
+      twilioTransport = new TwilioRealtimeTransportLayer({
+        twilioWebSocket: rawSocket,
+      });
+
+    // Extract callId from Twilio start event (in parallel with transport initialization)
+    // Both our listener AND the transport will receive the start event
+    // Transport extracts streamSid, we extract callId
     await new Promise((resolve) => {
       const startHandler = (message) => {
         try {
@@ -256,13 +268,6 @@ fastify.register(async (fastify) => {
       console.error(`[SDK] No context found for callId: ${connectionCallId}`);
       // Continue anyway with default context to avoid breaking the call
     }
-
-    try {
-      // Create Twilio transport layer
-      // This handles all audio routing and automatic interruption handling
-      const twilioTransport = new TwilioRealtimeTransportLayer({
-        twilioWebSocket: rawSocket,
-      });
 
       // Listen for Twilio events for logging and webhook triggering
       twilioTransport.on('*', (event) => {
