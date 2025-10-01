@@ -1801,5 +1801,8 @@ is not the issue then continue troubleshooting
   - If total: N but ID not found → ID format mismatch        
   - If call exists → Something else entirely
 
-  Let me know what the logs show after your next test        
+  Let me know what the logs show after your next test
   call!
+
+---
+Last updated: 2025-10-01 (SDK implementation with interruption handling deployed)
