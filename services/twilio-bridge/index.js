@@ -217,23 +217,57 @@ fastify.register(async (fastify) => {
       total: 0
     };
 
+    // CRITICAL FIX: Extract raw WebSocket from Fastify wrapper
+    // TwilioRealtimeTransportLayer expects Node's ws WebSocket, not Fastify's wrapper
+    const rawSocket = connection.socket || connection;
+
+    // CRITICAL FIX: Extract callId from Twilio BEFORE creating agent
+    // We need callId to get context for dynamic instructions
+    await new Promise((resolve) => {
+      const startHandler = (message) => {
+        try {
+          const data = JSON.parse(message.toString());
+          if (data.event === 'start') {
+            connectionCallId = data.start.customParameters?.callId;
+            console.log(`[SDK] Extracted callId from Twilio start: ${connectionCallId}`);
+            rawSocket.removeListener('message', startHandler);
+            resolve();
+          }
+        } catch (error) {
+          console.error('[SDK] Error parsing Twilio start message:', error);
+        }
+      };
+
+      // Listen for the first start message from Twilio
+      rawSocket.on('message', startHandler);
+
+      // Timeout after 5 seconds
+      setTimeout(() => {
+        rawSocket.removeListener('message', startHandler);
+        console.warn('[SDK] Timeout waiting for Twilio start message');
+        resolve();
+      }, 5000);
+    });
+
+    // Get context for this call
+    const context = connectionCallId ? callContexts.get(connectionCallId) : null;
+
+    if (!context) {
+      console.error(`[SDK] No context found for callId: ${connectionCallId}`);
+      // Continue anyway with default context to avoid breaking the call
+    }
+
     try {
       // Create Twilio transport layer
       // This handles all audio routing and automatic interruption handling
       const twilioTransport = new TwilioRealtimeTransportLayer({
-        twilioWebSocket: connection,
+        twilioWebSocket: rawSocket,
       });
 
-      // Listen for Twilio events to extract callId from stream start
+      // Listen for Twilio events for logging and webhook triggering
       twilioTransport.on('*', (event) => {
         if (event.type === 'twilio_message') {
           const twilioMsg = event.message;
-
-          // Extract callId from start event
-          if (twilioMsg.event === 'start' && !connectionCallId) {
-            connectionCallId = twilioMsg.start.customParameters?.callId;
-            console.log(`[SDK] Stream started for callId: ${connectionCallId}`);
-          }
 
           // Log non-media events
           if (twilioMsg.event !== 'media' && twilioMsg.event !== 'mark') {
@@ -255,17 +289,6 @@ fastify.register(async (fastify) => {
           }
         }
       });
-
-      // Wait a moment for callId to be extracted, then create agent with context
-      await new Promise(resolve => setTimeout(resolve, 100));
-
-      // Get context for this call
-      const context = connectionCallId ? callContexts.get(connectionCallId) : null;
-
-      if (!context) {
-        console.error(`[SDK] No context found for callId: ${connectionCallId}`);
-        // Continue anyway with default context to avoid breaking the call
-      }
 
       // Create agent with dynamic instructions based on call context
       const agent = new RealtimeAgent({
