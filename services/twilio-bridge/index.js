@@ -516,9 +516,9 @@ fastify.register(async (fastify) => {
           // Audio deltas fire 50+ times/sec causing 500+ logs/sec during calls
 
           // Handle conversation item lifecycle events for user transcript retrieval
-          // Trigger retrieve on multiple events as SDK does
-          if (response.type === 'conversation.item.done' ||
-              response.type === 'conversation.item.input_audio_transcription.completed' ||
+          // Match SDK pattern: only retrieve on transcription.completed + truncated
+          // Process item.done directly since it already contains full data
+          if (response.type === 'conversation.item.input_audio_transcription.completed' ||
               response.type === 'conversation.item.truncated') {
 
             // NOTE: Removed per-item debug logging - still keeping functional logs below
@@ -538,6 +538,23 @@ fastify.register(async (fastify) => {
             }
           }
 
+          // Process item.done directly - event already contains full item with transcript
+          if (response.type === 'conversation.item.done') {
+            if (response.item?.role === 'user') {
+              const inputAudio = response.item?.content?.find(c => c.type === 'input_audio');
+              if (inputAudio?.transcript) {
+                console.log(`[USER TRANSCRIPT from item.done] "${inputAudio.transcript}"`);
+                transcript.push({
+                  type: 'user_transcript',
+                  timestamp: new Date().toISOString(),
+                  speaker: 'user',
+                  text: inputAudio.transcript
+                });
+                console.log(`[TRANSCRIPT] Current length: ${transcript.length}`);
+              }
+            }
+          }
+
           // Store ONLY final user transcripts, not deltas or audio blobs
           // This matches the assistant transcript pattern for clean, minimal storage
           if (response.type === 'conversation.item.retrieved') {
@@ -547,7 +564,7 @@ fastify.register(async (fastify) => {
               // Extract transcript from input_audio content
               const inputAudio = response.item?.content?.find(c => c.type === 'input_audio');
               if (inputAudio?.transcript) {
-                console.log(`[USER TRANSCRIPT] "${inputAudio.transcript}"`);
+                console.log(`[USER TRANSCRIPT from item.retrieved] "${inputAudio.transcript}"`);
                 transcript.push({
                   type: 'user_transcript',
                   timestamp: new Date().toISOString(),
