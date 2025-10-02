@@ -163,38 +163,16 @@ ORDER BY created_at DESC
 LIMIT 10;
 ```
 
-## Debugging with Vercel and Railway
-
-### Vercel Logs
-Token stored in .env.local as VERCEL_TOKEN
+## Vercel/Railway Logs
 
 ```bash
-# List recent deployments
-vercel list --token <VERCEL_TOKEN>
+# Vercel (use 15s timeout to avoid hangs)
+vercel list --token $VERCEL_TOKEN
+timeout 15 vercel logs <deployment-url> --token $VERCEL_TOKEN
 
-# Get logs from specific deployment (use 15s timeout to avoid hanging)
-timeout 15 vercel logs <deployment-url> --token <VERCEL_TOKEN>
-
-# Alternative: Use Vercel API directly
-curl -s "https://api.vercel.com/v2/deployments/<deployment-id>/events" \
-  -H "Authorization: Bearer <VERCEL_TOKEN>" | head -c 10000
+# Railway (may require login despite token)
+export RAILWAY_TOKEN=<token> && railway logs --service web-agent
 ```
-
-### Railway Logs
-Token stored in .env.local as RAILWAY_TOKEN
-
-```bash
-# Set token (Windows)
-set RAILWAY_TOKEN=<RAILWAY_TOKEN>
-
-# Set token (Unix)
-export RAILWAY_TOKEN=<RAILWAY_TOKEN>
-
-# Get logs for web-agent service
-railway logs --service web-agent
-```
-
-Note: If Railway CLI fails with auth errors, check token is valid and project is linked.
 
 ## Environment Variables
 
