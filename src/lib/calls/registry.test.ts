@@ -6,7 +6,7 @@
 import { callRegistry } from './registry';
 import { CallContext } from './types';
 
-function testCallRegistry() {
+async function testCallRegistry() {
   console.log('Testing CallRegistry functionality...\n');
 
   // Test 1: Create a call
@@ -21,11 +21,11 @@ function testCallRegistry() {
     contactName: 'Test Restaurant'
   };
 
-  const callId = callRegistry.create(context);
+  const callId = await callRegistry.create(context);
   console.log('✓ Created call with ID:', callId);
 
   // Test 2: Get the call
-  const call = callRegistry.get(callId);
+  const call = await callRegistry.get(callId);
   console.log('✓ Retrieved call:', {
     id: call?.id,
     status: call?.status,
@@ -33,27 +33,27 @@ function testCallRegistry() {
   });
 
   // Test 3: Update the call
-  callRegistry.update(callId, {
+  await callRegistry.update(callId, {
     status: 'calling',
     sid: 'CA1234567890abcdef'
   });
   console.log('✓ Updated call status to "calling"');
 
   // Test 4: Get by SID
-  const callBySid = callRegistry.getBySid('CA1234567890abcdef');
+  const callBySid = await callRegistry.getBySid('CA1234567890abcdef');
   console.log('✓ Retrieved call by SID:', callBySid?.id === callId);
 
   // Test 5: Complete the call
-  callRegistry.update(callId, {
+  await callRegistry.update(callId, {
     status: 'completed',
     transcript: 'Sample transcript...',
     summary: 'Restaurant is open until 10pm'
   });
-  const completedCall = callRegistry.get(callId);
+  const completedCall = await callRegistry.get(callId);
   console.log('✓ Completed call with endTime:', completedCall?.endTime !== undefined);
 
   // Test 6: Get stats
-  const stats = callRegistry.getStats();
+  const stats = await callRegistry.getStats();
   console.log('✓ Registry stats:', stats);
 
   console.log('\nAll CallRegistry tests passed!');

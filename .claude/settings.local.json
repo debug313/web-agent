@@ -43,11 +43,12 @@
       "WebFetch(domain:openai.github.io)",
       "WebFetch(domain:dario.griffo.io)",
       "WebFetch(domain:github.com)",
-      "WebFetch(domain:www.anthropic.com)"
+      "WebFetch(domain:www.anthropic.com)",
+      "mcp__supabase__list_tables"
     ]
   },
   "enabledMcpjsonServers": [
     "supabase"
   ],
-  "outputStyle": "Explanatory"
+  "outputStyle": "default"
 }

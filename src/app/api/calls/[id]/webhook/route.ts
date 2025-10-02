@@ -41,22 +41,16 @@ export async function POST(
       );
     }
 
-    // LEGACY (10-2-2025): Disabled registry check for Vercel serverless compatibility
-    // Global variable registry doesn't persist across Vercel instances, causing 404 errors
-    // when webhook hits a different instance than the one that created the call.
-    // Bridge is already authenticated via X-Bridge-Secret header, so this check is redundant.
-    // TODO: Re-enable when migrating to persistent storage (Supabase/Redis)
-    /*
-    const call = callRegistry.get(id);
+    // 3. Get the call record from Supabase (re-enabled after migration)
+    const call = await callRegistry.get(id);
     if (!call) {
       return NextResponse.json(
         { error: 'Call not found' },
         { status: 404 }
       );
     }
-    */
 
-    // 3. Parse and validate webhook payload
+    // 4. Parse and validate webhook payload
     const body = await req.json();
     const parsed = webhookSchema.safeParse(body);
 
@@ -68,24 +62,21 @@ export async function POST(
       );
     }
 
-    // LEGACY (10-2-2025): Cancellation check disabled - requires registry access
-    // TODO: Re-enable when migrating to persistent storage
-    /*
+    // 5. Check for cancellation flag
     const wasCancelled = call.cancellationRequested === true;
-    */
 
-    // 5. Update call record based on status and cancellation
+    // 6. Update call record based on status and cancellation
     const updates: Partial<CallRecord> = {
-      status: parsed.data.status as CallRecord['status']
+      status: wasCancelled && parsed.data.status === 'completed'
+        ? 'cancelled'  // Override status if user cancelled
+        : parsed.data.status as CallRecord['status']
     };
 
-    // LEGACY (10-2-2025): Cancellation override disabled - requires registry access
-    /*
+    // Add reason if cancelled
     if (wasCancelled && parsed.data.status === 'completed') {
       updates.reason = 'cancelled_by_user';
       updates.endTime = Date.now();
     }
-    */
 
     // Add transcript if provided
     if (parsed.data.transcript) {
@@ -95,11 +86,7 @@ export async function POST(
     // Add summary or generate one if transcript is available
     if (parsed.data.summary) {
       updates.summary = parsed.data.summary;
-    }
-    // LEGACY (10-2-2025): Summary generation disabled - requires call.context from registry
-    // TODO: Re-enable when migrating to persistent storage
-    /*
-    else if (parsed.data.transcript && parsed.data.status === 'completed') {
+    } else if (parsed.data.transcript && parsed.data.status === 'completed') {
       // Generate summary from transcript if not provided
       const { summary, answers } = generateCallSummary(
         parsed.data.transcript,
@@ -108,7 +95,6 @@ export async function POST(
       updates.summary = summary;
       updates.answers = answers;
     }
-    */
 
     // Add answers if provided directly
     if (parsed.data.answers) {
@@ -126,11 +112,8 @@ export async function POST(
       updates.endTime = updates.endTime || Date.now();
     }
 
-    // LEGACY (10-2-2025): Registry update disabled for Vercel serverless compatibility
-    // Webhook receives data from bridge but doesn't persist it yet.
-    // TODO: Replace with Supabase insert when migrating to persistent storage
-    /*
-    const updateSuccess = callRegistry.update(id, updates);
+    // 7. Apply updates to Supabase
+    const updateSuccess = await callRegistry.update(id, updates);
 
     if (!updateSuccess) {
       console.error('Failed to update call record:', id);
@@ -139,10 +122,9 @@ export async function POST(
         { status: 500 }
       );
     }
-    */
 
-    // 6. Log the update for debugging
-    console.log(`Call ${id} webhook received - status: ${parsed.data.status}, transcript length: ${parsed.data.transcript?.length || 0}`);
+    // 8. Log the update for debugging
+    console.log(`Call ${id} updated to status: ${parsed.data.status}`);
 
     // 7. Return success response
     return NextResponse.json({
