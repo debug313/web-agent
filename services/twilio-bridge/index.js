@@ -212,6 +212,7 @@ fastify.register(async (fastify) => {
     let callStartTime = Date.now();
     let messageCount = 0;
     let webhookSent = false;  // Idempotency flag for webhook dispatch
+    const retrievedItems = new Set();  // Track retrieved item IDs to prevent duplicate API calls
 
     // Interruption handling state
     let latestMediaTimestamp = 0;           // Twilio's media timestamp (tracks playback position)
@@ -526,8 +527,9 @@ fastify.register(async (fastify) => {
             const itemId = response.item?.id || response.item_id;
             const isUser = response.item?.role === 'user' || response.type === 'conversation.item.input_audio_transcription.completed';
 
-            // If it's a user message or transcription completed, retrieve it
-            if (isUser && itemId) {
+            // If it's a user message or transcription completed, retrieve it (once per item)
+            if (isUser && itemId && !retrievedItems.has(itemId)) {
+              retrievedItems.add(itemId);
               console.log(`[RETRIEVE] Requesting full item for user message: ${itemId}`);
               ws.send(JSON.stringify({
                 type: 'conversation.item.retrieve',
