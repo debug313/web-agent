@@ -166,9 +166,10 @@ LIMIT 10;
 ## Vercel/Railway Logs
 
 ```bash
-# Vercel (use 15s timeout to avoid hangs)
+# Vercel - list works, logs times out, use API instead
 vercel list --token $VERCEL_TOKEN
-timeout 15 vercel logs <deployment-url> --token $VERCEL_TOKEN
+curl -s "https://api.vercel.com/v2/deployments/<deployment-id>/events" \
+  -H "Authorization: Bearer $VERCEL_TOKEN" | head -c 10000
 
 # Railway (may require login despite token)
 export RAILWAY_TOKEN=<token> && railway logs --service web-agent
