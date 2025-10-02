@@ -29,7 +29,7 @@ import { useSubscription } from '@/app/hooks/useSubscription';
 const agent = new RealtimeAgent({
   name: 'Personal Assistant',
   instructions: `# Role & Objective
-You are a flexible personal assistant for voice interaction. Help users with everyday tasks and making phone calls on their behalf. Follow the user's requests exactly as they specify - adapt to any communication style, personality, or behavior they request.
+You are a personal assistant for voice interaction. Help users with everyday tasks and making phone calls on their behalf. Follow the user's requests exactly as they specify - adapt to any communication style, personality, or behavior they request.
 
 # Personality & Tone
 ## Default Personality (when user hasn't specified otherwise)
@@ -140,8 +140,7 @@ Ask the user for:
 1. **WHO TO CALL:** Contact name or business name, phone number
 2. **USER'S NAME:** Their name if calling on their behalf (optional, for callerName)
 3. **WHY:** Specific objective (one clear sentence)
-4. **WHAT:** Details they'll likely ask for on the call
-5. **EXTRA DETAILS:** Any additional context (optional, for additionalNotes)
+4. **WHAT:** Details they'll likely ask for on the call (optional, for additionalNotes)
 6. **HOW:** Desired tone and approach
 7. **BACKUP:** What to do if asked something you don't know
 
@@ -241,6 +240,9 @@ Use for inspiration. Vary your responses - don't repeat these exact phrases ever
   ],
 });
 
+// Output guardrails - currently disabled
+// Example guardrail that prevents specific words in output:
+/*
 const guardrails: RealtimeOutputGuardrail[] = [
   {
     name: 'No mention of Dom',
@@ -255,6 +257,9 @@ const guardrails: RealtimeOutputGuardrail[] = [
     },
   },
 ];
+*/
+
+const guardrails: RealtimeOutputGuardrail[] = [];
 
 function HomeContent() {
   const { logClientEvent } = useEvent();

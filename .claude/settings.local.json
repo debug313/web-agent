@@ -44,7 +44,19 @@
       "WebFetch(domain:dario.griffo.io)",
       "WebFetch(domain:github.com)",
       "WebFetch(domain:www.anthropic.com)",
-      "mcp__supabase__list_tables"
+      "mcp__supabase__list_tables",
+      "Bash(vercel:*)",
+      "Bash(railway --version)",
+      "Bash(npx vercel logs:*)",
+      "Bash(railway logs:*)",
+      "Bash(export RAILWAY_TOKEN=eec1bb00-04c9-46a8-b424-7d5da9d4dea8)",
+      "Bash(railway service:*)",
+      "mcp__supabase__get_logs",
+      "Bash(set RAILWAY_TOKEN=eec1bb00-04c9-46a8-b424-7d5da9d4dea8)",
+      "mcp__supabase__get_advisors",
+      "Bash(git log:*)",
+      "Bash(cat:*)",
+      "mcp__supabase__list_edge_functions"
     ]
   },
   "enabledMcpjsonServers": [
