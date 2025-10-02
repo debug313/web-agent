@@ -4,8 +4,8 @@ import { createServerSupabaseClient } from '@/lib/supabase-server';
 import { USAGE_CONFIG } from '@/lib/config';
 
 // Test: Moving Stripe initialization back to module level
-// Now that env vars are properly formatted (no trailing \n)
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
+// Trim env var to handle any trailing whitespace/newlines
+const stripe = new Stripe(process.env.STRIPE_SECRET_KEY?.trim() || '', {
   apiVersion: '2025-08-27.basil',
 });
 
@@ -47,7 +47,7 @@ export async function POST(req: NextRequest) {
     }
 
     // Get webhook secret from environment
-    const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
+    const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET?.trim();
 
     if (!webhookSecret) {
       console.error('STRIPE_WEBHOOK_SECRET not configured');
@@ -104,10 +104,10 @@ export async function POST(req: NextRequest) {
         let tokensGranted = USAGE_CONFIG.TOTAL_FREE_TOKENS;
         let tier = 'basic';
 
-        if (priceId === process.env.STRIPE_PRO_PRICE_ID) {
+        if (priceId === process.env.STRIPE_PRO_PRICE_ID?.trim()) {
           tokensGranted = USAGE_CONFIG.PRO_TIER_TOKENS;
           tier = 'pro';
-        } else if (priceId === process.env.STRIPE_BASIC_PRICE_ID) {
+        } else if (priceId === process.env.STRIPE_BASIC_PRICE_ID?.trim()) {
           tokensGranted = USAGE_CONFIG.BASIC_TIER_TOKENS;
           tier = 'basic';
         }

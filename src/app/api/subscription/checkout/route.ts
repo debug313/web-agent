@@ -4,8 +4,8 @@ import { supabase } from '@/lib/supabase';
 import { createServerSupabaseClient } from '@/lib/supabase-server';
 
 // Test: Moving Stripe initialization back to module level
-// Now that env vars are properly formatted (no trailing \n)
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
+// Trim env vars to handle any trailing whitespace or \n characters
+const stripe = new Stripe(process.env.STRIPE_SECRET_KEY?.trim() || '', {
   apiVersion: '2025-08-27.basil',
 });
 
@@ -147,8 +147,8 @@ export async function POST(req: NextRequest) {
 
     // 6. Get the appropriate price ID
     const priceId = tier === 'pro'
-      ? process.env.STRIPE_PRO_PRICE_ID
-      : process.env.STRIPE_BASIC_PRICE_ID;
+      ? process.env.STRIPE_PRO_PRICE_ID?.trim()
+      : process.env.STRIPE_BASIC_PRICE_ID?.trim();
 
     if (!priceId) {
       console.error(`Price ID not configured for ${tier} tier`);
@@ -177,8 +177,8 @@ export async function POST(req: NextRequest) {
         tier: tier
       },
       // Success and cancel URLs
-      success_url: `${process.env.NEXT_PUBLIC_APP_URL || req.headers.get('origin')}/?subscription=success`,
-      cancel_url: `${process.env.NEXT_PUBLIC_APP_URL || req.headers.get('origin')}/?subscription=cancelled`,
+      success_url: `${process.env.NEXT_PUBLIC_APP_URL?.trim() || req.headers.get('origin')}/?subscription=success`,
+      cancel_url: `${process.env.NEXT_PUBLIC_APP_URL?.trim() || req.headers.get('origin')}/?subscription=cancelled`,
       // Allow promotion codes (optional)
       allow_promotion_codes: true,
       // Billing address collection (recommended for tax/fraud prevention)
@@ -268,7 +268,7 @@ export async function GET(req: NextRequest) {
 
     // Create portal session with configuration ID
     // Build return URL with proper scheme
-    let returnUrl = process.env.NEXT_PUBLIC_APP_URL;
+    let returnUrl = process.env.NEXT_PUBLIC_APP_URL?.trim();
     if (!returnUrl) {
       const origin = req.headers.get('origin');
       if (origin && origin.startsWith('http')) {
@@ -282,7 +282,7 @@ export async function GET(req: NextRequest) {
     const portalSession = await stripe.billingPortal.sessions.create({
       customer: userUsage.stripe_customer_id,
       return_url: returnUrl,
-      configuration: process.env.STRIPE_PORTAL_CONFIG_ID,
+      configuration: process.env.STRIPE_PORTAL_CONFIG_ID?.trim(),
     });
 
     // Return portal URL
