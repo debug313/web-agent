@@ -376,11 +376,17 @@ fastify.register(async (fastify) => {
      * @param {string} streamSid - Twilio stream ID
      */
     function handleSpeechStartedEvent(openAiWs, twilioConnection, streamSid) {
-      // Only handle interruption if we have an active response with marks in queue
-      if (markQueue.length === 0 || responseStartTimestampTwilio === null) {
-        if (DEBUG_MODE) {
-          console.log('[INTERRUPTION] No active response to interrupt');
-        }
+      // Check preconditions for interruption handling
+      // Both must be true: queue has marks (audio playing) AND timestamp is set (response active)
+
+      if (markQueue.length === 0) {
+        console.log('[INTERRUPTION] Skipped - mark queue empty (playback finished or not started)');
+        return;
+      }
+
+      if (responseStartTimestampTwilio === null) {
+        console.log('[INTERRUPTION] Skipped - no response timestamp (response not started yet)');
+        console.log(`[INTERRUPTION] Debug: markQueue.length=${markQueue.length}, lastAssistantItem=${lastAssistantItem}`);
         return;
       }
 
@@ -621,14 +627,12 @@ fastify.register(async (fastify) => {
               console.log(`[TOKEN USAGE] Total: ${tokenUsage.total}, Audio: ${tokenUsage.audioInput}/${tokenUsage.audioOutput}`);
             }
 
-            // Reset interruption state when response completes naturally
-            if (responseStartTimestampTwilio !== null) {
-              responseStartTimestampTwilio = null;
-              lastAssistantItem = null;
-              if (DEBUG_MODE) {
-                console.log('[RESPONSE DONE] Natural completion, reset interruption state');
-              }
-            }
+            // NOTE: Do NOT reset interruption state on response.done
+            // OpenAI fires response.done when GENERATION completes (~1-2s)
+            // But Twilio still plays buffered audio for several seconds after
+            // Users can interrupt during playback, so state must persist
+            // State resets on: interruption (line 428-430), stream start (line 267-271),
+            // or naturally when mark queue drains (next response detected at line 656)
           }
 
           // Handle speech detection for interruption
@@ -649,11 +653,12 @@ fastify.register(async (fastify) => {
             };
             socket.send(JSON.stringify(audioMessage));
 
-            // Track when the response started (first delta)
-            if (responseStartTimestampTwilio === null) {
+            // Track when the response started (first delta of NEW response)
+            // Update timestamp if: never set (null) OR previous response finished (queue empty)
+            if (responseStartTimestampTwilio === null || markQueue.length === 0) {
               responseStartTimestampTwilio = latestMediaTimestamp;
               if (DEBUG_MODE) {
-                console.log(`[RESPONSE START] Set timestamp: ${responseStartTimestampTwilio}ms`);
+                console.log(`[RESPONSE START] Set timestamp: ${responseStartTimestampTwilio}ms (queue was ${markQueue.length})`);
               }
             }
 
