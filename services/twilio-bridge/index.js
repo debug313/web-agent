@@ -540,6 +540,7 @@ fastify.register(async (fastify) => {
 
           // Process item.done directly - event already contains full item with transcript
           // This avoids unnecessary retrieve API calls while capturing transcripts correctly
+          // NOTE 10-2-2025: item.done not capturing transcripts in practice (always empty), item.retrieved working fine
           if (response.type === 'conversation.item.done') {
             if (response.item?.role === 'user') {
               const inputAudio = response.item?.content?.find(c => c.type === 'input_audio');
