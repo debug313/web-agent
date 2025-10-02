@@ -151,6 +151,51 @@ SELECT text_input_tokens, audio_input_tokens,
 FROM user_usage WHERE email = 'user@example.com'
 ```
 
+### Check Phone Call Records
+```sql
+-- View recent calls with status
+SELECT id, status,
+       to_timestamp(start_time / 1000) as start_time,
+       length(transcript) as transcript_length,
+       summary, error
+FROM phone_calls
+ORDER BY created_at DESC
+LIMIT 10;
+```
+
+## Debugging with Vercel and Railway
+
+### Vercel Logs
+Token stored in .env.local as VERCEL_TOKEN
+
+```bash
+# List recent deployments
+vercel list --token <VERCEL_TOKEN>
+
+# Get logs from specific deployment (use 15s timeout to avoid hanging)
+timeout 15 vercel logs <deployment-url> --token <VERCEL_TOKEN>
+
+# Alternative: Use Vercel API directly
+curl -s "https://api.vercel.com/v2/deployments/<deployment-id>/events" \
+  -H "Authorization: Bearer <VERCEL_TOKEN>" | head -c 10000
+```
+
+### Railway Logs
+Token stored in .env.local as RAILWAY_TOKEN
+
+```bash
+# Set token (Windows)
+set RAILWAY_TOKEN=<RAILWAY_TOKEN>
+
+# Set token (Unix)
+export RAILWAY_TOKEN=<RAILWAY_TOKEN>
+
+# Get logs for web-agent service
+railway logs --service web-agent
+```
+
+Note: If Railway CLI fails with auth errors, check token is valid and project is linked.
+
 ## Environment Variables
 
 Required in .env.local:
