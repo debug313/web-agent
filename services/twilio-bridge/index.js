@@ -213,6 +213,12 @@ fastify.register(async (fastify) => {
     let messageCount = 0;
     let webhookSent = false;  // Idempotency flag for webhook dispatch
 
+    // Interruption handling state
+    let latestMediaTimestamp = 0;           // Twilio's media timestamp (tracks playback position)
+    let lastAssistantItem = null;           // Most recent assistant response item_id
+    let markQueue = [];                      // Queue of mark events sent to Twilio
+    let responseStartTimestampTwilio = null; // When current AI response started playing
+
     // Token usage tracking
     let tokenUsage = {
       textInput: 0,
@@ -258,6 +264,12 @@ fastify.register(async (fastify) => {
 
             console.log(`Stream started for callId: ${connectionCallId}`);
 
+            // Reset interruption state for new stream
+            responseStartTimestampTwilio = null;
+            latestMediaTimestamp = 0;
+            markQueue = [];
+            lastAssistantItem = null;
+
             // Initialize OpenAI connection for this call
             if (connectionCallId) {
               const context = callContexts.get(connectionCallId);
@@ -270,6 +282,11 @@ fastify.register(async (fastify) => {
             break;
 
           case 'media':
+            // Track Twilio's media timestamp for interruption handling
+            if (data.media?.timestamp) {
+              latestMediaTimestamp = data.media.timestamp;
+            }
+
             // Forward audio from Twilio to OpenAI
             if (openAiWs && openAiWs.readyState === WebSocket.OPEN) {
               const audioAppend = {
@@ -277,6 +294,16 @@ fastify.register(async (fastify) => {
                 audio: data.media.payload
               };
               openAiWs.send(JSON.stringify(audioAppend));
+            }
+            break;
+
+          case 'mark':
+            // Mark was played by Twilio - remove from queue
+            if (markQueue.length > 0) {
+              markQueue.shift();
+              if (DEBUG_MODE) {
+                console.log(`[MARK] Mark played, ${markQueue.length} remaining in queue`);
+              }
             }
             break;
 
@@ -309,6 +336,104 @@ fastify.register(async (fastify) => {
         console.error('Error processing Twilio message:', error);
       }
     });
+
+    /**
+     * Send a mark event to Twilio to track audio playback position
+     * Marks echo back when Twilio plays them, helping us know what audio was actually heard
+     *
+     * @param {WebSocket} connection - Twilio WebSocket connection
+     * @param {string} streamSid - Twilio stream ID
+     */
+    function sendMark(connection, streamSid) {
+      if (!streamSid) {
+        console.warn('[MARK] Cannot send mark - no streamSid');
+        return;
+      }
+
+      try {
+        const markEvent = {
+          event: 'mark',
+          streamSid: streamSid,
+          mark: { name: 'responsePart' }
+        };
+        connection.send(JSON.stringify(markEvent));
+        markQueue.push('responsePart');
+
+        if (DEBUG_MODE) {
+          console.log(`[MARK] Sent mark, queue length: ${markQueue.length}`);
+        }
+      } catch (error) {
+        console.error('[MARK] Error sending mark event:', error);
+      }
+    }
+
+    /**
+     * Handle user interruption when they start speaking during AI response
+     * Truncates the AI's conversation item and clears Twilio's audio buffer
+     *
+     * @param {WebSocket} openAiWs - OpenAI WebSocket connection
+     * @param {WebSocket} twilioConnection - Twilio WebSocket connection
+     * @param {string} streamSid - Twilio stream ID
+     */
+    function handleSpeechStartedEvent(openAiWs, twilioConnection, streamSid) {
+      // Only handle interruption if we have an active response with marks in queue
+      if (markQueue.length === 0 || responseStartTimestampTwilio === null) {
+        if (DEBUG_MODE) {
+          console.log('[INTERRUPTION] No active response to interrupt');
+        }
+        return;
+      }
+
+      try {
+        // Calculate how much audio was actually played before interruption
+        const elapsedTime = latestMediaTimestamp - responseStartTimestampTwilio;
+
+        console.log(`[INTERRUPTION] User interrupted after ${elapsedTime}ms (marks pending: ${markQueue.length})`);
+
+        // Tell OpenAI to truncate its conversation state at the interruption point
+        if (lastAssistantItem && openAiWs && openAiWs.readyState === WebSocket.OPEN) {
+          const truncateEvent = {
+            type: 'conversation.item.truncate',
+            item_id: lastAssistantItem,
+            content_index: 0,
+            audio_end_ms: elapsedTime
+          };
+
+          openAiWs.send(JSON.stringify(truncateEvent));
+
+          if (DEBUG_MODE) {
+            console.log(`[INTERRUPTION] Sent truncate for item ${lastAssistantItem} at ${elapsedTime}ms`);
+          }
+        }
+
+        // Tell Twilio to clear its audio buffer (stop playing buffered audio)
+        if (twilioConnection && streamSid) {
+          const clearEvent = {
+            event: 'clear',
+            streamSid: streamSid
+          };
+          twilioConnection.send(JSON.stringify(clearEvent));
+
+          if (DEBUG_MODE) {
+            console.log('[INTERRUPTION] Sent clear event to Twilio');
+          }
+        }
+
+        // Reset interruption state for next response
+        markQueue = [];
+        lastAssistantItem = null;
+        responseStartTimestampTwilio = null;
+
+        console.log('[INTERRUPTION] State reset, ready for next response');
+
+      } catch (error) {
+        console.error('[INTERRUPTION] Error handling speech started event:', error);
+        // Reset state even on error to prevent stuck state
+        markQueue = [];
+        lastAssistantItem = null;
+        responseStartTimestampTwilio = null;
+      }
+    }
 
     /**
      * Initialize OpenAI WebSocket connection for this call
@@ -495,6 +620,21 @@ fastify.register(async (fastify) => {
             if (DEBUG_MODE) {
               console.log(`[TOKEN USAGE] Total: ${tokenUsage.total}, Audio: ${tokenUsage.audioInput}/${tokenUsage.audioOutput}`);
             }
+
+            // Reset interruption state when response completes naturally
+            if (responseStartTimestampTwilio !== null) {
+              responseStartTimestampTwilio = null;
+              lastAssistantItem = null;
+              if (DEBUG_MODE) {
+                console.log('[RESPONSE DONE] Natural completion, reset interruption state');
+              }
+            }
+          }
+
+          // Handle speech detection for interruption
+          if (response.type === 'input_audio_buffer.speech_started') {
+            console.log('[SPEECH STARTED] User is speaking - checking for interruption');
+            handleSpeechStartedEvent(ws, socket, streamSid);
           }
 
           // Handle audio output from OpenAI
@@ -508,6 +648,22 @@ fastify.register(async (fastify) => {
               }
             };
             socket.send(JSON.stringify(audioMessage));
+
+            // Track when the response started (first delta)
+            if (responseStartTimestampTwilio === null) {
+              responseStartTimestampTwilio = latestMediaTimestamp;
+              if (DEBUG_MODE) {
+                console.log(`[RESPONSE START] Set timestamp: ${responseStartTimestampTwilio}ms`);
+              }
+            }
+
+            // Track the assistant item ID for potential truncation
+            if (response.item_id) {
+              lastAssistantItem = response.item_id;
+            }
+
+            // Send mark to track playback position
+            sendMark(socket, streamSid);
           }
 
           // Log specific events
