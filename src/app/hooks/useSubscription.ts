@@ -29,6 +29,7 @@ export function useSubscription({ tokenUsage, onUserUsageUpdate }: UseSubscripti
   // Refs to access current auth state in event handlers
   const userRef = useRef<User | null>(null);
   const userUsageRef = useRef<UserUsage | null>(null);
+  const isCheckingAuth = useRef(false);
 
   // Update refs whenever state changes
   useEffect(() => {
@@ -38,69 +39,80 @@ export function useSubscription({ tokenUsage, onUserUsageUpdate }: UseSubscripti
 
   // Function to check auth and load usage - extracted for reusability
   const checkAuthAndLoadUsage = async () => {
+    // Prevent concurrent calls
+    if (isCheckingAuth.current) {
+      return;
+    }
+
+    isCheckingAuth.current = true;
     setIsLoadingAuth(true);
 
-    // Check if user is authenticated
-    const { data: { user } } = await supabase.auth.getUser();
+    try {
+      // Check if user is authenticated
+      const { data: { user } } = await supabase.auth.getUser();
 
-    if (user) {
-      setUser(user);
+      if (user) {
+        setUser(user);
 
-      // Check if user has a usage record
-      const { data: usage, error } = await supabase
-        .from('user_usage')
-        .select('*')
-        .eq('user_id', user.id)
-        .single();
-
-      if (error && error.code === 'PGRST116') {
-        // No record exists, create one
-        const { data: newUsage, error: createError } = await supabase
+        // Check if user has a usage record
+        const { data: usage, error } = await supabase
           .from('user_usage')
-          .insert({
-            user_id: user.id,
-            email: user.email || '',
-            total_tokens_granted: USAGE_CONFIG.TOTAL_FREE_TOKENS, // Token limit for authenticated users
-            // Transfer current token usage from anonymous session
-            text_input_tokens: tokenUsage.textInput,
-            text_input_cached_tokens: tokenUsage.textInputCached,
-            text_output_tokens: tokenUsage.textOutput,
-            audio_input_tokens: tokenUsage.audioInput,
-            audio_input_cached_tokens: tokenUsage.audioInputCached,
-            audio_output_tokens: tokenUsage.audioOutput,
-          })
-          .select()
+          .select('*')
+          .eq('user_id', user.id)
           .single();
 
-        if (!createError && newUsage) {
-          const typedUsage = newUsage as UserUsage;
+        if (error && error.code === 'PGRST116') {
+          // No record exists, create one with upsert to handle race conditions
+          const { data: newUsage, error: createError } = await supabase
+            .from('user_usage')
+            .upsert({
+              user_id: user.id,
+              email: user.email || '',
+              total_tokens_granted: USAGE_CONFIG.TOTAL_FREE_TOKENS, // Token limit for authenticated users
+              // Transfer current token usage from anonymous session
+              text_input_tokens: tokenUsage.textInput,
+              text_input_cached_tokens: tokenUsage.textInputCached,
+              text_output_tokens: tokenUsage.textOutput,
+              audio_input_tokens: tokenUsage.audioInput,
+              audio_input_cached_tokens: tokenUsage.audioInputCached,
+              audio_output_tokens: tokenUsage.audioOutput,
+            }, {
+              onConflict: 'user_id'
+            })
+            .select()
+            .single();
+
+          if (!createError && newUsage) {
+            const typedUsage = newUsage as UserUsage;
+            setUserUsage(typedUsage);
+            // Clear token usage from localStorage after successful transfer to database
+            localStorage.removeItem('token_usage');
+
+            if (onUserUsageUpdate) {
+              onUserUsageUpdate(typedUsage);
+            }
+          }
+        } else if (usage) {
+          const typedUsage = usage as UserUsage;
           setUserUsage(typedUsage);
-          // Clear token usage from localStorage after successful transfer to database
-          localStorage.removeItem('token_usage');
 
           if (onUserUsageUpdate) {
             onUserUsageUpdate(typedUsage);
           }
         }
-      } else if (usage) {
-        const typedUsage = usage as UserUsage;
-        setUserUsage(typedUsage);
+      } else {
+        // Not authenticated
+        setUser(null);
+        setUserUsage(null);
 
         if (onUserUsageUpdate) {
-          onUserUsageUpdate(typedUsage);
+          onUserUsageUpdate(null);
         }
       }
-    } else {
-      // Not authenticated
-      setUser(null);
-      setUserUsage(null);
-
-      if (onUserUsageUpdate) {
-        onUserUsageUpdate(null);
-      }
+    } finally {
+      isCheckingAuth.current = false;
+      setIsLoadingAuth(false);
     }
-
-    setIsLoadingAuth(false);
   };
 
   // Check auth state and load usage on mount
