@@ -143,15 +143,20 @@ export function useSubscription({ tokenUsage, onUserUsageUpdate }: UseSubscripti
         console.log('[AUTH DEBUG] Auth state change event:', event, 'user:', session?.user?.email || 'null');
 
         if (event === 'SIGNED_IN' && session?.user) {
-          console.log('[AUTH DEBUG] SIGNED_IN event - calling checkAuthAndLoadUsage');
-          // User just signed in, update state directly without reload
-          // This prevents the flickering issue caused by reload loops
-          await checkAuthAndLoadUsage();
+          // Only reload if we don't already have this user (prevents tab refocus hang)
+          if (!userRef.current || userRef.current.id !== session.user.id) {
+            console.log('[AUTH DEBUG] SIGNED_IN event - new user, calling checkAuthAndLoadUsage');
+            // User just signed in, update state directly without reload
+            // This prevents the flickering issue caused by reload loops
+            await checkAuthAndLoadUsage();
 
-          // Clear auth tokens from URL to prevent re-detection
-          if (window.location.hash.includes('access_token')) {
-            console.log('[AUTH DEBUG] Cleaning access_token from URL hash');
-            window.history.replaceState({}, document.title, window.location.pathname);
+            // Clear auth tokens from URL to prevent re-detection
+            if (window.location.hash.includes('access_token')) {
+              console.log('[AUTH DEBUG] Cleaning access_token from URL hash');
+              window.history.replaceState({}, document.title, window.location.pathname);
+            }
+          } else {
+            console.log('[AUTH DEBUG] SIGNED_IN event - user already loaded (tab refocus), skipping checkAuthAndLoadUsage');
           }
         } else if (event === 'SIGNED_OUT') {
           console.log('[AUTH DEBUG] SIGNED_OUT event - clearing user state');
