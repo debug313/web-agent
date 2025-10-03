@@ -173,6 +173,9 @@ curl -s "https://api.vercel.com/v2/deployments/<deployment-id>/events" \
 
 # Railway (may require login despite token)
 export RAILWAY_TOKEN=<token> && railway logs --service web-agent
+
+# Managing environment variables - CRITICAL: Use echo -n to prevent trailing \n
+echo -n "value" | vercel env add VAR_NAME preview --token $VERCEL_TOKEN
 ```
 
 ## Environment Variables
