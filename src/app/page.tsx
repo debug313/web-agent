@@ -283,7 +283,7 @@ function HomeContent() {
     updateTokenUsage,
     saveTokenUsage,
     checkTokenLimit,
-  } = useTokenTracking({ user, userUsage });
+  } = useTokenTracking({ user, userUsage, userRef });
 
   const {
     isConnected,

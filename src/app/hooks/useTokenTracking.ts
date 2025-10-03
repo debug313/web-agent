@@ -18,9 +18,10 @@ export interface TokenUsage {
 interface UseTokenTrackingProps {
   user: User | null;
   userUsage: UserUsage | null;
+  userRef?: React.MutableRefObject<User | null>;
 }
 
-export function useTokenTracking({ user, userUsage }: UseTokenTrackingProps) {
+export function useTokenTracking({ user, userUsage, userRef }: UseTokenTrackingProps) {
   // Token tracking state
   const [tokenUsage, setTokenUsage] = useState<TokenUsage>({
     textInput: 0,
@@ -91,7 +92,10 @@ export function useTokenTracking({ user, userUsage }: UseTokenTrackingProps) {
     });
     console.log('  Grand total (excluding cached):', usage.total);
 
-    if (!user) {
+    // Use userRef.current to get the current user value (fixes stale closure bug)
+    const currentUser = userRef?.current;
+
+    if (!currentUser) {
       console.log('Anonymous user - storing in localStorage only');
       localStorage.setItem('token_usage', JSON.stringify(usage));
       console.log('========================================');
@@ -100,7 +104,7 @@ export function useTokenTracking({ user, userUsage }: UseTokenTrackingProps) {
 
     try {
       const payload = {
-        userId: user.id,
+        userId: currentUser.id,
         tokenUsage: usage,
         timestamp: new Date().toISOString()
       };
