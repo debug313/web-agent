@@ -39,22 +39,30 @@ export function useSubscription({ tokenUsage, onUserUsageUpdate }: UseSubscripti
 
   // Function to check auth and load usage - extracted for reusability
   const checkAuthAndLoadUsage = async () => {
+    console.log('[AUTH DEBUG] checkAuthAndLoadUsage called, guard status:', isCheckingAuth.current);
+
     // Prevent concurrent calls
     if (isCheckingAuth.current) {
+      console.log('[AUTH DEBUG] Guard blocked concurrent call');
       return;
     }
 
     isCheckingAuth.current = true;
+    console.log('[AUTH DEBUG] Setting isLoadingAuth = true');
     setIsLoadingAuth(true);
 
     try {
       // Check if user is authenticated
+      console.log('[AUTH DEBUG] Calling supabase.auth.getUser()');
+      const startTime = Date.now();
       const { data: { user } } = await supabase.auth.getUser();
+      console.log('[AUTH DEBUG] getUser() completed in', Date.now() - startTime, 'ms, user:', user?.email || 'null');
 
       if (user) {
         setUser(user);
 
         // Check if user has a usage record
+        console.log('[AUTH DEBUG] Querying user_usage for user_id:', user.id);
         const { data: usage, error } = await supabase
           .from('user_usage')
           .select('*')
@@ -62,6 +70,7 @@ export function useSubscription({ tokenUsage, onUserUsageUpdate }: UseSubscripti
           .single();
 
         if (error && error.code === 'PGRST116') {
+          console.log('[AUTH DEBUG] No usage record found, creating with upsert');
           // No record exists, create one with upsert to handle race conditions
           const { data: newUsage, error: createError } = await supabase
             .from('user_usage')
@@ -83,6 +92,7 @@ export function useSubscription({ tokenUsage, onUserUsageUpdate }: UseSubscripti
             .single();
 
           if (!createError && newUsage) {
+            console.log('[AUTH DEBUG] Usage record created successfully');
             const typedUsage = newUsage as UserUsage;
             setUserUsage(typedUsage);
             // Clear token usage from localStorage after successful transfer to database
@@ -91,17 +101,23 @@ export function useSubscription({ tokenUsage, onUserUsageUpdate }: UseSubscripti
             if (onUserUsageUpdate) {
               onUserUsageUpdate(typedUsage);
             }
+          } else {
+            console.error('[AUTH DEBUG] Failed to create usage record:', createError);
           }
         } else if (usage) {
+          console.log('[AUTH DEBUG] Usage record found:', { email: usage.email, stripe_price_id: usage.stripe_price_id });
           const typedUsage = usage as UserUsage;
           setUserUsage(typedUsage);
 
           if (onUserUsageUpdate) {
             onUserUsageUpdate(typedUsage);
           }
+        } else if (error) {
+          console.error('[AUTH DEBUG] Error querying user_usage:', error);
         }
       } else {
         // Not authenticated
+        console.log('[AUTH DEBUG] No user authenticated, clearing state');
         setUser(null);
         setUserUsage(null);
 
@@ -110,6 +126,7 @@ export function useSubscription({ tokenUsage, onUserUsageUpdate }: UseSubscripti
         }
       }
     } finally {
+      console.log('[AUTH DEBUG] Finally block - clearing guard and setting isLoadingAuth = false');
       isCheckingAuth.current = false;
       setIsLoadingAuth(false);
     }
@@ -117,27 +134,39 @@ export function useSubscription({ tokenUsage, onUserUsageUpdate }: UseSubscripti
 
   // Check auth state and load usage on mount
   useEffect(() => {
+    console.log('[AUTH DEBUG] useEffect mount - calling checkAuthAndLoadUsage');
     checkAuthAndLoadUsage();
 
     // Listen for auth state changes
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       async (event, session) => {
+        console.log('[AUTH DEBUG] Auth state change event:', event, 'user:', session?.user?.email || 'null');
+
         if (event === 'SIGNED_IN' && session?.user) {
+          console.log('[AUTH DEBUG] SIGNED_IN event - calling checkAuthAndLoadUsage');
           // User just signed in, update state directly without reload
           // This prevents the flickering issue caused by reload loops
           await checkAuthAndLoadUsage();
 
           // Clear auth tokens from URL to prevent re-detection
           if (window.location.hash.includes('access_token')) {
+            console.log('[AUTH DEBUG] Cleaning access_token from URL hash');
             window.history.replaceState({}, document.title, window.location.pathname);
           }
         } else if (event === 'SIGNED_OUT') {
+          console.log('[AUTH DEBUG] SIGNED_OUT event - clearing user state');
           setUser(null);
           setUserUsage(null);
 
           if (onUserUsageUpdate) {
             onUserUsageUpdate(null);
           }
+        } else if (event === 'TOKEN_REFRESHED') {
+          console.log('[AUTH DEBUG] TOKEN_REFRESHED event - ignoring (not calling checkAuthAndLoadUsage)');
+        } else if (event === 'INITIAL_SESSION') {
+          console.log('[AUTH DEBUG] INITIAL_SESSION event - ignoring (mount handles this)');
+        } else {
+          console.log('[AUTH DEBUG] Unhandled auth event:', event);
         }
       }
     );
