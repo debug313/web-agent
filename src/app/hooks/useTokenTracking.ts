@@ -1,7 +1,8 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { USAGE_CONFIG, getUserTokenLimit } from '@/lib/config';
+// LEGACY 10-4-25: Removed getUserTokenLimit import - now using database total_tokens_granted
+import { USAGE_CONFIG } from '@/lib/config';
 import type { User } from '@supabase/supabase-js';
 import type { UserUsage } from '@/lib/supabase';
 

@@ -26,7 +26,8 @@ interface UseRealtimeSessionProps {
   userRef?: React.MutableRefObject<User | null>;
   userUsageRef?: React.MutableRefObject<UserUsage | null>;
   saveTokenUsage?: (usage: TokenUsage) => void;
-  getUserTokenLimit?: (priceId: string | null) => number;
+  // LEGACY 10-4-25: No longer needed - using database total_tokens_granted directly
+  // getUserTokenLimit?: (priceId: string | null) => number;
 }
 
 export function useRealtimeSession({
@@ -38,7 +39,8 @@ export function useRealtimeSession({
   userRef,
   userUsageRef,
   saveTokenUsage,
-  getUserTokenLimit,
+  // LEGACY 10-4-25: Removed - now using userUsageRef.current.total_tokens_granted
+  // getUserTokenLimit,
 }: UseRealtimeSessionProps) {
   // Using 'any' for session metadata to match OpenAI reference implementation pattern
   // The SDK manages internal session state that we don't need to specify
@@ -215,8 +217,14 @@ export function useRealtimeSession({
         // Check token limits and disconnect if exceeded
         // Use refs to get current auth state
         let tokenLimit = USAGE_CONFIG.ANONYMOUS_TOKEN_LIMIT;  // Default for anonymous users
-        if (userRef?.current && userUsageRef?.current && getUserTokenLimit) {
-          tokenLimit = getUserTokenLimit(userUsageRef.current.stripe_price_id);
+        if (userRef?.current && userUsageRef?.current) {
+          // 10-4-25: Use database total_tokens_granted as single source of truth
+          // This ensures consistent limits across all environments (preview/production)
+          // Database value is set by webhook based on subscription tier and environment
+          tokenLimit = userUsageRef.current.total_tokens_granted;
+
+          // LEGACY 10-4-25: Previously calculated from env vars, caused environment mismatch
+          // tokenLimit = getUserTokenLimit(userUsageRef.current.stripe_price_id);
         }
 
         if (updated.total >= tokenLimit) {

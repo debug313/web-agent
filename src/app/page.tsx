@@ -11,7 +11,8 @@ import { CameraCapture } from '@/app/components/CameraCapture';
 import { UsageLimitModal } from '@/app/components/UsageLimitModal';
 import { TranscriptProvider } from '@/app/contexts/TranscriptContext';
 import { EventProvider } from '@/app/contexts/EventContext';
-import { USAGE_CONFIG, getUserTokenLimit } from '@/lib/config';
+// LEGACY 10-4-25: Removed getUserTokenLimit import - now using database total_tokens_granted
+import { USAGE_CONFIG } from '@/lib/config';
 import { useEvent } from '@/app/contexts/EventContext';
 import {
   getNextResponseFromSupervisor,
@@ -307,7 +308,8 @@ function HomeContent() {
     userRef,
     userUsageRef,
     saveTokenUsage,
-    getUserTokenLimit,
+    // LEGACY 10-4-25: Removed getUserTokenLimit - now using database total_tokens_granted directly
+    // getUserTokenLimit,
   });
 
   // Enhanced connect function with token limit checking
@@ -329,8 +331,10 @@ function HomeContent() {
         logClientEvent({
           type: 'connection_blocked_token_limit',
           currentTokens: tokenUsage.total,
+          // 10-4-25: Use database total_tokens_granted for accurate limit logging
           tokenLimit: user && userUsage
-            ? getUserTokenLimit(userUsage.stripe_price_id)
+            ? userUsage.total_tokens_granted
+            // LEGACY 10-4-25: ? getUserTokenLimit(userUsage.stripe_price_id)
             : USAGE_CONFIG.ANONYMOUS_TOKEN_LIMIT,
           isAuthenticated: !!user
         });
@@ -379,7 +383,9 @@ function HomeContent() {
         onClose={() => setShowLimitModal(false)}
         remainingTokens={
           user && userUsage
-            ? getUserTokenLimit(userUsage.stripe_price_id) - tokenUsage.total
+            // 10-4-25: Use database total_tokens_granted for modal remaining tokens display
+            ? userUsage.total_tokens_granted - tokenUsage.total
+            // LEGACY 10-4-25: ? getUserTokenLimit(userUsage.stripe_price_id) - tokenUsage.total
             : USAGE_CONFIG.ANONYMOUS_TOKEN_LIMIT - tokenUsage.total
         }
         user={user}
@@ -399,7 +405,9 @@ function HomeContent() {
           )}
           {' '}
           {tokenUsage.total}/
-          {user && userUsage ? getUserTokenLimit(userUsage.stripe_price_id) : USAGE_CONFIG.ANONYMOUS_TOKEN_LIMIT} tokens
+          {/* 10-4-25: Use database total_tokens_granted for UI display */}
+          {user && userUsage ? userUsage.total_tokens_granted : USAGE_CONFIG.ANONYMOUS_TOKEN_LIMIT} tokens
+          {/* LEGACY 10-4-25: {user && userUsage ? getUserTokenLimit(userUsage.stripe_price_id) : USAGE_CONFIG.ANONYMOUS_TOKEN_LIMIT} tokens */}
           {isConnected && tokenUsage.total > 0 && (
             <span className="text-[#ececec] ml-2">
               (Session: {tokenUsage.total})
