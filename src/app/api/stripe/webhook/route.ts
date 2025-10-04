@@ -1,3 +1,4 @@
+// Webhook handler - updated 2025-10-04 with new signing secret
 import { NextRequest, NextResponse } from 'next/server';
 import Stripe from 'stripe';
 import { createServerSupabaseClient } from '@/lib/supabase-server';
