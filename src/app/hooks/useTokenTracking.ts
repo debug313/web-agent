@@ -153,7 +153,7 @@ export function useTokenTracking({ user, userUsage, userRef }: UseTokenTrackingP
     if (user && userUsage) {
       // Authenticated user - use token data from database
       currentTokens = tokenUsage.total;
-      tokenLimit = getUserTokenLimit(userUsage.stripe_price_id);
+      tokenLimit = userUsage.total_tokens_granted;
     } else {
       // Anonymous user - use current session token usage
       currentTokens = tokenUsage.total;
