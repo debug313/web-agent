@@ -267,6 +267,21 @@ function HomeContent() {
   const [showLimitModal, setShowLimitModal] = useState(false);
 
   // Initialize subscription hook first to get user state
+  // Load anonymous token usage from localStorage before hooks (for transfer on signup)
+  const getInitialTokenUsage = () => {
+    if (typeof window === 'undefined') return { textInput: 0, textInputCached: 0, textOutput: 0, audioInput: 0, audioInputCached: 0, audioOutput: 0, total: 0 };
+
+    const storedTokens = localStorage.getItem('token_usage');
+    if (storedTokens) {
+      try {
+        return JSON.parse(storedTokens);
+      } catch (e) {
+        console.error('Failed to parse stored token usage:', e);
+      }
+    }
+    return { textInput: 0, textInputCached: 0, textOutput: 0, audioInput: 0, audioInputCached: 0, audioOutput: 0, total: 0 };
+  };
+
   const {
     user,
     userUsage,
@@ -274,7 +289,7 @@ function HomeContent() {
     userRef,
     userUsageRef,
   } = useSubscription({
-    tokenUsage: { textInput: 0, textInputCached: 0, textOutput: 0, audioInput: 0, audioInputCached: 0, audioOutput: 0, total: 0 },
+    tokenUsage: getInitialTokenUsage(), // Real values from localStorage
     onUserUsageUpdate: () => {}, // Will be updated below
   });
 
