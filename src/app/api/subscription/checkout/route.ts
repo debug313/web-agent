@@ -123,24 +123,6 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // LEGACY 10-6-25: Old validation blocked Pro users and same-tier purchases
-    // Now allowing all tier changes (upgrades and downgrades) via Subscriptions API
-    // if (isCurrentlyPro) {
-    //   // Pro users can't upgrade further
-    //   return NextResponse.json(
-    //     { error: 'You already have the Pro plan' },
-    //     { status: 400 }
-    //   );
-    // }
-    //
-    // if (isCurrentlyBasic && tier === 'basic') {
-    //   // Already on Basic, trying to buy Basic again
-    //   return NextResponse.json(
-    //     { error: 'You already have the Basic plan' },
-    //     { status: 400 }
-    //   );
-    // }
-
     // 6. Get the appropriate price ID
     const priceId = tier === 'pro'
       ? process.env.STRIPE_PRO_PRICE_ID?.trim()

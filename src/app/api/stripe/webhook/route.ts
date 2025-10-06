@@ -19,19 +19,6 @@ const processedEvents = new Set<string>();
 export async function POST(req: NextRequest) {
   let event: Stripe.Event;
 
-  // COMMENTED OUT FOR TESTING: Initialize Stripe
-  // if (!process.env.STRIPE_SECRET_KEY) {
-  //   console.error('STRIPE_SECRET_KEY is not defined');
-  //   return NextResponse.json(
-  //     { error: 'Webhook handler not configured' },
-  //     { status: 500 }
-  //   );
-  // }
-
-  // const stripe = new Stripe(process.env.STRIPE_SECRET_KEY, {
-  //   apiVersion: '2025-08-27.basil',
-  // });
-
   try {
     // Get raw body as text for signature verification
     const body = await req.text();

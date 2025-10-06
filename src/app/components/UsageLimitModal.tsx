@@ -238,16 +238,7 @@ export function UsageLimitModal({ isOpen, onClose, remainingSeconds, remainingTo
                   You&apos;ve used all your Pro tokens. You can manage your subscription or downgrade to Basic.
                 </p>
 
-                {/* LEGACY 10-6-25: Coming soon message for pay-as-you-go
-                <div className="p-4 bg-blue-900/20 border border-blue-900/30 rounded-lg mb-6">
-                  <p className="text-sm text-blue-400">
-                    <strong>Coming Soon:</strong> Unlimited usage with pay-as-you-go pricing.
-                    Contact support for questions or custom enterprise solutions.
-                  </p>
-                </div>
-                */}
-
-                {/* 10-6-25: NEW - Downgrade to Basic option */}
+                {/* Downgrade to Basic option */}
                 <div className="border border-[#404040] rounded-lg p-4 mb-6">
                   <div className="flex justify-between items-start mb-2">
                     <div>
