@@ -189,12 +189,25 @@ export async function POST(req: NextRequest) {
         // Get the new price ID from the subscription items
         const newPriceId = subscription.items.data[0]?.price.id;
 
-        // Update user's price_id when subscription changes (e.g., Basic -> Pro upgrade)
+        // 10-6-25: Calculate token limit based on new price ID (same logic as checkout.session.completed)
+        let tokensGranted = USAGE_CONFIG.TOTAL_FREE_TOKENS;
+        let tier = 'free';
+
+        if (newPriceId === process.env.STRIPE_PRO_PRICE_ID?.trim()) {
+          tokensGranted = USAGE_CONFIG.PRO_TIER_TOKENS;
+          tier = 'pro';
+        } else if (newPriceId === process.env.STRIPE_BASIC_PRICE_ID?.trim()) {
+          tokensGranted = USAGE_CONFIG.BASIC_TIER_TOKENS;
+          tier = 'basic';
+        }
+
+        // Update user's price_id and token limit when subscription changes
         const serverSupabase = createServerSupabaseClient();
         const { error } = await serverSupabase
           .from('user_usage')
           .update({
             stripe_price_id: newPriceId,
+            total_tokens_granted: tokensGranted,  // 10-6-25: Update token limit on tier change
             // LEGACY: keeping subscription_status update for compatibility
             // TODO: Consider removing subscription_status field after confirming price_id is sufficient
             subscription_status: subscription.status === 'active' ? 'active' : 'cancelled',
@@ -205,7 +218,7 @@ export async function POST(req: NextRequest) {
         if (error) {
           console.error('Failed to update subscription changes:', error);
         } else {
-          console.log(`Subscription updated for customer ${customerId}: new price ${newPriceId}`);
+          console.log(`Subscription updated for customer ${customerId}: ${newPriceId} (${tier} tier, ${tokensGranted} tokens)`);
         }
         break;
       }

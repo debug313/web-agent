@@ -123,27 +123,23 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Check if upgrade is valid based on current tier
-    if (isCurrentlyPro) {
-      // Pro users can't upgrade further
-      return NextResponse.json(
-        { error: 'You already have the Pro plan' },
-        { status: 400 }
-      );
-    }
-
-    if (isCurrentlyBasic && tier === 'basic') {
-      // Already on Basic, trying to buy Basic again
-      return NextResponse.json(
-        { error: 'You already have the Basic plan' },
-        { status: 400 }
-      );
-    }
-
-    // Allow these scenarios to proceed:
-    // - Free -> Basic
-    // - Free -> Pro
-    // - Basic -> Pro (upgrade)
+    // LEGACY 10-6-25: Old validation blocked Pro users and same-tier purchases
+    // Now allowing all tier changes (upgrades and downgrades) via Subscriptions API
+    // if (isCurrentlyPro) {
+    //   // Pro users can't upgrade further
+    //   return NextResponse.json(
+    //     { error: 'You already have the Pro plan' },
+    //     { status: 400 }
+    //   );
+    // }
+    //
+    // if (isCurrentlyBasic && tier === 'basic') {
+    //   // Already on Basic, trying to buy Basic again
+    //   return NextResponse.json(
+    //     { error: 'You already have the Basic plan' },
+    //     { status: 400 }
+    //   );
+    // }
 
     // 6. Get the appropriate price ID
     const priceId = tier === 'pro'
@@ -158,7 +154,59 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // 7. Create Stripe Checkout Session
+    // 10-6-25: Check if user already has same tier
+    if (currentPriceId === priceId) {
+      return NextResponse.json(
+        { error: `You already have the ${tier === 'pro' ? 'Pro' : 'Basic'} plan` },
+        { status: 400 }
+      );
+    }
+
+    // 7. NEW 10-6-25: Detect if this is an upgrade/downgrade (user has existing subscription)
+    const hasActiveSubscription = !!userUsage.stripe_customer_id && !!currentPriceId;
+
+    if (hasActiveSubscription) {
+      // User has active subscription - use Subscriptions API for instant tier change
+      console.log(`User ${user.id} has active subscription, using Subscriptions API to change from ${currentPriceId} to ${priceId}`);
+
+      // Get their current active subscription
+      const subscriptions = await stripe.subscriptions.list({
+        customer: userUsage.stripe_customer_id,
+        status: 'active',
+        limit: 1,
+      });
+
+      if (subscriptions.data.length === 0) {
+        console.error(`No active subscription found for customer ${userUsage.stripe_customer_id}`);
+        return NextResponse.json(
+          { error: 'No active subscription found. Please contact support.' },
+          { status: 404 }
+        );
+      }
+
+      const subscription = subscriptions.data[0];
+
+      // Update subscription to new price (immediate change with proration)
+      const updatedSubscription = await stripe.subscriptions.update(subscription.id, {
+        items: [{
+          id: subscription.items.data[0].id,
+          price: priceId,
+        }],
+        proration_behavior: 'create_prorations',  // Credit/charge prorated amount
+      });
+
+      console.log(`Subscription ${subscription.id} updated: ${currentPriceId} -> ${priceId} (tier: ${tier})`);
+
+      // Return success without checkout URL (instant upgrade/downgrade)
+      return NextResponse.json({
+        upgraded: true,
+        subscriptionId: updatedSubscription.id,
+        tier: tier,
+        message: `Successfully ${tier === 'pro' ? 'upgraded to' : 'changed to'} ${tier === 'pro' ? 'Pro' : 'Basic'} plan`
+      });
+    }
+
+    // 8. User doesn't have subscription - create Stripe Checkout Session for new subscription
     const session = await stripe.checkout.sessions.create({
       payment_method_types: ['card'],
       line_items: [
@@ -168,8 +216,11 @@ export async function POST(req: NextRequest) {
         },
       ],
       mode: 'subscription',
-      // Pre-fill customer email
-      customer_email: user.email,
+      // 10-6-25: Reuse existing customer if available, otherwise create new with email
+      ...(userUsage.stripe_customer_id
+        ? { customer: userUsage.stripe_customer_id }
+        : { customer_email: user.email }
+      ),
       // Store user info in metadata for webhook processing
       metadata: {
         user_id: user.id,

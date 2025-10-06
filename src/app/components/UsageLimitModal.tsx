@@ -195,7 +195,16 @@ export function UsageLimitModal({ isOpen, onClose, remainingSeconds, remainingTo
         throw new Error(data.error || 'Failed to create checkout session');
       }
 
-      // Redirect to Stripe Checkout
+      // 10-6-25: Handle instant upgrade/downgrade response (Subscriptions API)
+      if (data.upgraded) {
+        console.log('Instant tier change successful:', data.message);
+        // Reload page to refresh user data and show new token limits
+        // TODO: Could add a success message before reload
+        window.location.reload();
+        return;
+      }
+
+      // EXISTING: Redirect to Stripe Checkout for new subscriptions
       if (data.url) {
         window.location.href = data.url;
       } else {
@@ -220,20 +229,48 @@ export function UsageLimitModal({ isOpen, onClose, remainingSeconds, remainingTo
           // Subscription Options State based on user tier
           <>
             {userTier === 'pro' ? (
-              // Pro users at limit - show coming soon message
+              // Pro users at limit - show options
               <>
                 <h2 className="text-xl font-semibold text-[#ececec] mb-4">
                   Pro Limit Reached
                 </h2>
                 <p className="text-[#a0a0a0] mb-6">
-                  You&apos;ve reached your Pro tier limit. Pay-as-you-go pricing is coming soon!
+                  You&apos;ve used all your Pro tokens. You can manage your subscription or downgrade to Basic.
                 </p>
+
+                {/* LEGACY 10-6-25: Coming soon message for pay-as-you-go
                 <div className="p-4 bg-blue-900/20 border border-blue-900/30 rounded-lg mb-6">
                   <p className="text-sm text-blue-400">
                     <strong>Coming Soon:</strong> Unlimited usage with pay-as-you-go pricing.
                     Contact support for questions or custom enterprise solutions.
                   </p>
                 </div>
+                */}
+
+                {/* 10-6-25: NEW - Downgrade to Basic option */}
+                <div className="border border-[#404040] rounded-lg p-4 mb-6">
+                  <div className="flex justify-between items-start mb-2">
+                    <div>
+                      <h3 className="text-lg font-semibold text-[#ececec]">Downgrade to Basic</h3>
+                      <p className="text-2xl font-bold text-[#ececec] mt-1">$19.99<span className="text-sm font-normal text-[#a0a0a0]">/month</span></p>
+                    </div>
+                  </div>
+                  <ul className="text-sm text-[#a0a0a0] space-y-1 mb-4">
+                    <li>• 4x more usage than free tier</li>
+                    <li>• WebRTC voice chat</li>
+                    <li>• Phone calling and web search</li>
+                    <li>• Email support</li>
+                  </ul>
+                  <Button
+                    onClick={() => handleSubscriptionCheckout('basic')}
+                    disabled={isLoading}
+                    variant="outline"
+                    className="w-full text-[#ececec]"
+                  >
+                    {isLoading ? 'Processing...' : 'Downgrade to Basic'}
+                  </Button>
+                </div>
+
                 <Button
                   onClick={handleCustomerPortal}
                   variant="outline"
