@@ -60,7 +60,15 @@
       "Bash(echo $VERCEL_TOKEN)",
       "Bash(set VERCEL_TOKEN=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJodHRwczovL29pZGMudmVyY2VsLmNvbS9taWNoYWVscy1wcm9qZWN0cy00ODA1NmIxNSIsInN1YiI6Im93bmVyOm1pY2hhZWxzLXByb2plY3RzLTQ4MDU2YjE1OnByb2plY3Q6d2ViLWFnZW50OmVudmlyb25tZW50OmRldmVsb3BtZW50Iiwic2NvcGUiOiJvd25lcjptaWNoYWVscy1wcm9qZWN0cy00ODA1NmIxNTpwcm9qZWN0OndlYi1hZ2VudDplbnZpcm9ubWVudDpkZXZlbG9wbWVudCIsImF1ZCI6Imh0dHBzOi8vdmVyY2VsLmNvbS9taWNoYWVscy1wcm9qZWN0cy00ODA1NmIxNSIsIm93bmVyIjoibWljaGFlbHMtcHJvamVjdHMtNDgwNTZiMTUiLCJvd25lcl9pZCI6InRlYW1fenRsdVdOUEZtSFFxS2lOaWd2VEdJMHBxIiwicHJvamVjdCI6IndlYi1hZ2VudCIsInByb2plY3RfaWQiOiJwcmpfQk96MFptdXBoOEVITlRKblNVWUhMeHJCNkthUCIsImVudmlyb25tZW50IjoiZGV2ZWxvcG1lbnQiLCJ1c2VyX2lkIjoib2o4QUt5WlIxTUhHcVNpQldDeUQwOHdCIiwibmJmIjoxNzU5NDQzNTkzLCJpYXQiOjE3NTk0NDM1OTMsImV4cCI6MTc1OTQ4Njc5M30.avlZ39AQbHLzKSoXLmid7TYfN4bXqCq1i_bY8yN1zTaoXuebSDW5_FJS8CqOrVQ5vBJVY9Topx6ybhLnJMHr-FXu43YqRJiY3bF8f4qPAR5KHOzgA1akxzpISyBTVWrFb7RfWrd3e86lD_abTjY686UShUUikqK_zafpNIGIIBuvrdxGdNcC35E7t3d5Dpj7GSChzSRYBbFJ5FNCpGzq-flL6_cRjexzPNYjVTDbrPiBRlw8pmBdtKmlhIDbPHUxvJfHBE8Bbx4XzCa8OlzO45vux2WizKAdf-FBZHhPc5VCX8zJx40k6tT9V0DcGQvelR-6sMBeAMF-rY7XJuWqZQ)",
       "Bash(mcp__supabase__execute_sql:*)",
-      "WebFetch(domain:supabase.com)"
+      "WebFetch(domain:supabase.com)",
+      "Bash(git merge:*)",
+      "Bash(npx stripe:*)",
+      "Bash(echo $STRIPE_SECRET_KEY)",
+      "Bash(stripe:*)",
+      "Bash(node:*)",
+      "Bash(railway variables:*)",
+      "Bash(npx vercel deploy:*)",
+      "WebFetch(domain:docs.stripe.com)"
     ]
   },
   "enabledMcpjsonServers": [
