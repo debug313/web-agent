@@ -4,11 +4,12 @@ import {
   RealtimeAgent,
   RealtimeOutputGuardrail,
 } from '@openai/agents/realtime';
-import { useState } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { App } from '@/app/components/App';
 import { hostedMcpTool } from '@openai/agents'; // Remove if not using MCP tools
 import { CameraCapture } from '@/app/components/CameraCapture';
 import { UsageLimitModal } from '@/app/components/UsageLimitModal';
+import { DevTokenPanel } from '@/app/components/DevTokenPanel';
 import { TranscriptProvider } from '@/app/contexts/TranscriptContext';
 import { EventProvider } from '@/app/contexts/EventContext';
 // LEGACY 10-4-25: Removed getUserTokenLimit import - now using database total_tokens_granted
@@ -265,6 +266,11 @@ const guardrails: RealtimeOutputGuardrail[] = [];
 function HomeContent() {
   const { logClientEvent } = useEvent();
   const [showLimitModal, setShowLimitModal] = useState(false);
+  const [showDevPanel, setShowDevPanel] = useState(false);
+
+  // Dev panel key combo detection (Ctrl+Shift+D x10)
+  const keyPressCount = useRef(0);
+  const lastKeyPressTime = useRef(0);
 
   // Initialize subscription hook first to get user state
   // Load anonymous token usage from localStorage before hooks (for transfer on signup)
@@ -361,6 +367,63 @@ function HomeContent() {
     }
   };
 
+  // Dev panel key combo detection (Ctrl+Shift+D x10)
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      // Only for whitelisted email
+      if (user?.email !== 'chancewoodle@gmail.com') return;
+
+      // Check for Ctrl+Shift+D
+      if (e.ctrlKey && e.shiftKey && e.key === 'D') {
+        const now = Date.now();
+        const timeSinceLastPress = now - lastKeyPressTime.current;
+
+        // Reset counter if more than 3 seconds between presses
+        if (timeSinceLastPress > 3000) {
+          keyPressCount.current = 1;
+        } else {
+          keyPressCount.current++;
+        }
+
+        lastKeyPressTime.current = now;
+
+        // Open panel after 10 presses
+        if (keyPressCount.current >= 10) {
+          setShowDevPanel(true);
+          keyPressCount.current = 0;
+        }
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [user?.email]);
+
+  // Dev panel token manipulation handlers
+  const handleAddTokens = async (amount: number) => {
+    const newUsage = {
+      ...tokenUsage,
+      textInput: tokenUsage.textInput + amount,
+      total: tokenUsage.total + amount
+    };
+    updateTokenUsage(newUsage);
+    await saveTokenUsage(newUsage);
+  };
+
+  const handleResetTokens = async () => {
+    const resetUsage = {
+      textInput: 0,
+      textInputCached: 0,
+      textOutput: 0,
+      audioInput: 0,
+      audioInputCached: 0,
+      audioOutput: 0,
+      total: 0
+    };
+    updateTokenUsage(resetUsage);
+    await saveTokenUsage(resetUsage);
+  };
+
   if (isLoadingAuth) {
     return (
       <div className="flex items-center justify-center min-h-screen">
@@ -430,6 +493,18 @@ function HomeContent() {
           )}
         </p>
       </div>
+
+      {/* Dev Token Panel - Only for chancewoodle@gmail.com */}
+      {user?.email === 'chancewoodle@gmail.com' && (
+        <DevTokenPanel
+          isOpen={showDevPanel}
+          onClose={() => setShowDevPanel(false)}
+          currentTokens={tokenUsage.total}
+          tokenLimit={user && userUsage ? userUsage.total_tokens_granted : USAGE_CONFIG.ANONYMOUS_TOKEN_LIMIT}
+          onAddTokens={handleAddTokens}
+          onReset={handleResetTokens}
+        />
+      )}
     </div>
   );
 }
