@@ -105,19 +105,19 @@ export function App({
                     <div className="text-sm text-[#a0a0a0] mb-4">Try asking me to:</div>
 
                     <div className="p-3 bg-[#2f2f2f]/50 border border-[#404040]/50 rounded-lg text-left hover:bg-[#2f2f2f] hover:border-[#404040] transition-colors cursor-pointer">
-                      <div className="text-sm text-[#ececec]">&quot;Call this restaurant and make a reservation for 4 people&quot;</div>
+                      <div className="text-sm text-[#ececec]">&quot;Call my gym at [phone number] and cancel my membership&quot;</div>
                     </div>
 
                     <div className="p-3 bg-[#2f2f2f]/50 border border-[#404040]/50 rounded-lg text-left hover:bg-[#2f2f2f] hover:border-[#404040] transition-colors cursor-pointer">
-                      <div className="text-sm text-[#ececec]">&quot;Call this business and ask about their hours&quot;</div>
+                      <div className="text-sm text-[#ececec]">&quot;Call this auto shop at [phone number] and ask about oil change pricing&quot;</div>
                     </div>
 
                     <div className="p-3 bg-[#2f2f2f]/50 border border-[#404040]/50 rounded-lg text-left hover:bg-[#2f2f2f] hover:border-[#404040] transition-colors cursor-pointer">
-                      <div className="text-sm text-[#ececec]">&quot;Look up pizza places near me&quot;</div>
+                      <div className="text-sm text-[#ececec]">&quot;Look up [pizza/coffee/sushi] places near me&quot;</div>
                     </div>
 
                     <div className="p-3 bg-[#2f2f2f]/50 border border-[#404040]/50 rounded-lg text-left hover:bg-[#2f2f2f] hover:border-[#404040] transition-colors cursor-pointer">
-                      <div className="text-sm text-[#ececec]">&quot;Prank call my friend and tell him his new Tesla robot is on the way&quot;</div>
+                      <div className="text-sm text-[#ececec]">&quot;Prank call my friend at [phone number] and tell him he won a Tesla robot&quot;</div>
                     </div>
                   </div>
                 </div>
