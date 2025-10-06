@@ -214,8 +214,10 @@ export async function POST(req: NextRequest) {
       cancel_url: `${process.env.NEXT_PUBLIC_APP_URL?.trim() || req.headers.get('origin')}/?subscription=cancelled`,
       // Allow promotion codes (optional)
       allow_promotion_codes: true,
-      // Billing address collection (recommended for tax/fraud prevention)
-      billing_address_collection: 'auto',
+      // Billing address collection (not needed - Stripe uses IP + card location for tax)
+      // billing_address_collection: 'auto',
+      // Automatic tax calculation
+      automatic_tax: { enabled: true },
       // Configure trial period (optional - remove for immediate billing)
       // subscription_data: {
       //   trial_period_days: 7,
