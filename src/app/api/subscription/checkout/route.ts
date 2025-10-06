@@ -307,8 +307,8 @@ export async function GET(req: NextRequest) {
       if (origin && origin.startsWith('http')) {
         returnUrl = origin;
       } else {
-        // Fallback to hardcoded production URL if nothing else works
-        returnUrl = 'https://web-agent-one.vercel.app';
+        // Fallback to production domain
+        returnUrl = 'https://agentalex.ai';
       }
     }
 
