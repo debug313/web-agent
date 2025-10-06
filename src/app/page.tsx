@@ -268,7 +268,7 @@ function HomeContent() {
   const [showLimitModal, setShowLimitModal] = useState(false);
   const [showDevPanel, setShowDevPanel] = useState(false);
 
-  // Dev panel key combo detection (Ctrl+Shift+D x10)
+  // Dev panel key combo detection (Alt+Shift+T x10)
   const keyPressCount = useRef(0);
   const lastKeyPressTime = useRef(0);
 
@@ -367,14 +367,15 @@ function HomeContent() {
     }
   };
 
-  // Dev panel key combo detection (Ctrl+Shift+D x10)
+  // Dev panel key combo detection (Alt+Shift+T x10)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       // Only for whitelisted email
       if (user?.email !== 'chancewoodle@gmail.com') return;
 
-      // Check for Ctrl+Shift+D
-      if (e.ctrlKey && e.shiftKey && e.key === 'D') {
+      // Check for Alt+Shift+T
+      if (e.altKey && e.shiftKey && e.key === 'T') {
+        e.preventDefault(); // Prevent any browser default
         const now = Date.now();
         const timeSinceLastPress = now - lastKeyPressTime.current;
 
