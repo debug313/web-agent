@@ -1,11 +1,12 @@
+// Webhook handler - updated 2025-10-04 with new signing secret
 import { NextRequest, NextResponse } from 'next/server';
 import Stripe from 'stripe';
 import { createServerSupabaseClient } from '@/lib/supabase-server';
 import { USAGE_CONFIG } from '@/lib/config';
 
 // Test: Moving Stripe initialization back to module level
-// Now that env vars are properly formatted (no trailing \n)
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
+// Trim env var to handle any trailing whitespace/newlines
+const stripe = new Stripe(process.env.STRIPE_SECRET_KEY?.trim() || '', {
   apiVersion: '2025-08-27.basil',
 });
 
@@ -17,19 +18,6 @@ const processedEvents = new Set<string>();
 
 export async function POST(req: NextRequest) {
   let event: Stripe.Event;
-
-  // COMMENTED OUT FOR TESTING: Initialize Stripe
-  // if (!process.env.STRIPE_SECRET_KEY) {
-  //   console.error('STRIPE_SECRET_KEY is not defined');
-  //   return NextResponse.json(
-  //     { error: 'Webhook handler not configured' },
-  //     { status: 500 }
-  //   );
-  // }
-
-  // const stripe = new Stripe(process.env.STRIPE_SECRET_KEY, {
-  //   apiVersion: '2025-08-27.basil',
-  // });
 
   try {
     // Get raw body as text for signature verification
@@ -47,7 +35,7 @@ export async function POST(req: NextRequest) {
     }
 
     // Get webhook secret from environment
-    const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
+    const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET?.trim();
 
     if (!webhookSecret) {
       console.error('STRIPE_WEBHOOK_SECRET not configured');
@@ -104,10 +92,10 @@ export async function POST(req: NextRequest) {
         let tokensGranted = USAGE_CONFIG.TOTAL_FREE_TOKENS;
         let tier = 'basic';
 
-        if (priceId === process.env.STRIPE_PRO_PRICE_ID) {
+        if (priceId === process.env.STRIPE_PRO_PRICE_ID?.trim()) {
           tokensGranted = USAGE_CONFIG.PRO_TIER_TOKENS;
           tier = 'pro';
-        } else if (priceId === process.env.STRIPE_BASIC_PRICE_ID) {
+        } else if (priceId === process.env.STRIPE_BASIC_PRICE_ID?.trim()) {
           tokensGranted = USAGE_CONFIG.BASIC_TIER_TOKENS;
           tier = 'basic';
         }
@@ -188,12 +176,25 @@ export async function POST(req: NextRequest) {
         // Get the new price ID from the subscription items
         const newPriceId = subscription.items.data[0]?.price.id;
 
-        // Update user's price_id when subscription changes (e.g., Basic -> Pro upgrade)
+        // 10-6-25: Calculate token limit based on new price ID (same logic as checkout.session.completed)
+        let tokensGranted = USAGE_CONFIG.TOTAL_FREE_TOKENS;
+        let tier = 'free';
+
+        if (newPriceId === process.env.STRIPE_PRO_PRICE_ID?.trim()) {
+          tokensGranted = USAGE_CONFIG.PRO_TIER_TOKENS;
+          tier = 'pro';
+        } else if (newPriceId === process.env.STRIPE_BASIC_PRICE_ID?.trim()) {
+          tokensGranted = USAGE_CONFIG.BASIC_TIER_TOKENS;
+          tier = 'basic';
+        }
+
+        // Update user's price_id and token limit when subscription changes
         const serverSupabase = createServerSupabaseClient();
         const { error } = await serverSupabase
           .from('user_usage')
           .update({
             stripe_price_id: newPriceId,
+            total_tokens_granted: tokensGranted,  // 10-6-25: Update token limit on tier change
             // LEGACY: keeping subscription_status update for compatibility
             // TODO: Consider removing subscription_status field after confirming price_id is sufficient
             subscription_status: subscription.status === 'active' ? 'active' : 'cancelled',
@@ -204,7 +205,7 @@ export async function POST(req: NextRequest) {
         if (error) {
           console.error('Failed to update subscription changes:', error);
         } else {
-          console.log(`Subscription updated for customer ${customerId}: new price ${newPriceId}`);
+          console.log(`Subscription updated for customer ${customerId}: ${newPriceId} (${tier} tier, ${tokensGranted} tokens)`);
         }
         break;
       }

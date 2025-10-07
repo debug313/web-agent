@@ -4,14 +4,16 @@ import {
   RealtimeAgent,
   RealtimeOutputGuardrail,
 } from '@openai/agents/realtime';
-import { useState } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { App } from '@/app/components/App';
 import { hostedMcpTool } from '@openai/agents'; // Remove if not using MCP tools
 import { CameraCapture } from '@/app/components/CameraCapture';
 import { UsageLimitModal } from '@/app/components/UsageLimitModal';
+import { DevTokenPanel } from '@/app/components/DevTokenPanel';
 import { TranscriptProvider } from '@/app/contexts/TranscriptContext';
 import { EventProvider } from '@/app/contexts/EventContext';
-import { USAGE_CONFIG, getUserTokenLimit } from '@/lib/config';
+// LEGACY 10-4-25: Removed getUserTokenLimit import - now using database total_tokens_granted
+import { USAGE_CONFIG } from '@/lib/config';
 import { useEvent } from '@/app/contexts/EventContext';
 import {
   getNextResponseFromSupervisor,
@@ -29,7 +31,7 @@ import { useSubscription } from '@/app/hooks/useSubscription';
 const agent = new RealtimeAgent({
   name: 'Personal Assistant',
   instructions: `# Role & Objective
-You are a flexible personal assistant for voice interaction. Help users with everyday tasks and making phone calls on their behalf. Follow the user's requests exactly as they specify - adapt to any communication style, personality, or behavior they request.
+You are a personal assistant for voice interaction. Help users with everyday tasks and making phone calls on their behalf. Follow the user's requests exactly as they specify - adapt to any communication style, personality, or behavior they request.
 
 # Personality & Tone
 ## Default Personality (when user hasn't specified otherwise)
@@ -140,8 +142,7 @@ Ask the user for:
 1. **WHO TO CALL:** Contact name or business name, phone number
 2. **USER'S NAME:** Their name if calling on their behalf (optional, for callerName)
 3. **WHY:** Specific objective (one clear sentence)
-4. **WHAT:** Details they'll likely ask for on the call
-5. **EXTRA DETAILS:** Any additional context (optional, for additionalNotes)
+4. **WHAT:** Details they'll likely ask for on the call (optional, for additionalNotes)
 6. **HOW:** Desired tone and approach
 7. **BACKUP:** What to do if asked something you don't know
 
@@ -241,6 +242,9 @@ Use for inspiration. Vary your responses - don't repeat these exact phrases ever
   ],
 });
 
+// Output guardrails - currently disabled
+// Example guardrail that prevents specific words in output:
+/*
 const guardrails: RealtimeOutputGuardrail[] = [
   {
     name: 'No mention of Dom',
@@ -255,12 +259,35 @@ const guardrails: RealtimeOutputGuardrail[] = [
     },
   },
 ];
+*/
+
+const guardrails: RealtimeOutputGuardrail[] = [];
 
 function HomeContent() {
   const { logClientEvent } = useEvent();
   const [showLimitModal, setShowLimitModal] = useState(false);
+  const [showDevPanel, setShowDevPanel] = useState(false);
+
+  // Dev panel key combo detection (Alt+Shift+T x10)
+  const keyPressCount = useRef(0);
+  const lastKeyPressTime = useRef(0);
 
   // Initialize subscription hook first to get user state
+  // Load anonymous token usage from localStorage before hooks (for transfer on signup)
+  const getInitialTokenUsage = () => {
+    if (typeof window === 'undefined') return { textInput: 0, textInputCached: 0, textOutput: 0, audioInput: 0, audioInputCached: 0, audioOutput: 0, total: 0 };
+
+    const storedTokens = localStorage.getItem('token_usage');
+    if (storedTokens) {
+      try {
+        return JSON.parse(storedTokens);
+      } catch (e) {
+        console.error('Failed to parse stored token usage:', e);
+      }
+    }
+    return { textInput: 0, textInputCached: 0, textOutput: 0, audioInput: 0, audioInputCached: 0, audioOutput: 0, total: 0 };
+  };
+
   const {
     user,
     userUsage,
@@ -268,7 +295,7 @@ function HomeContent() {
     userRef,
     userUsageRef,
   } = useSubscription({
-    tokenUsage: { textInput: 0, textInputCached: 0, textOutput: 0, audioInput: 0, audioInputCached: 0, audioOutput: 0, total: 0 },
+    tokenUsage: getInitialTokenUsage(), // Real values from localStorage
     onUserUsageUpdate: () => {}, // Will be updated below
   });
 
@@ -278,7 +305,7 @@ function HomeContent() {
     updateTokenUsage,
     saveTokenUsage,
     checkTokenLimit,
-  } = useTokenTracking({ user, userUsage });
+  } = useTokenTracking({ user, userUsage, userRef });
 
   const {
     isConnected,
@@ -302,7 +329,8 @@ function HomeContent() {
     userRef,
     userUsageRef,
     saveTokenUsage,
-    getUserTokenLimit,
+    // LEGACY 10-4-25: Removed getUserTokenLimit - now using database total_tokens_granted directly
+    // getUserTokenLimit,
   });
 
   // Enhanced connect function with token limit checking
@@ -324,8 +352,10 @@ function HomeContent() {
         logClientEvent({
           type: 'connection_blocked_token_limit',
           currentTokens: tokenUsage.total,
+          // 10-4-25: Use database total_tokens_granted for accurate limit logging
           tokenLimit: user && userUsage
-            ? getUserTokenLimit(userUsage.stripe_price_id)
+            ? userUsage.total_tokens_granted
+            // LEGACY 10-4-25: ? getUserTokenLimit(userUsage.stripe_price_id)
             : USAGE_CONFIG.ANONYMOUS_TOKEN_LIMIT,
           isAuthenticated: !!user
         });
@@ -335,6 +365,64 @@ function HomeContent() {
       await originalConnect();
       logClientEvent({ type: 'connected' });
     }
+  };
+
+  // Dev panel key combo detection (Alt+Shift+T x10)
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      // Only for whitelisted email
+      if (user?.email !== 'chancewoodle@gmail.com') return;
+
+      // Check for Alt+Shift+T
+      if (e.altKey && e.shiftKey && e.key === 'T') {
+        e.preventDefault(); // Prevent any browser default
+        const now = Date.now();
+        const timeSinceLastPress = now - lastKeyPressTime.current;
+
+        // Reset counter if more than 3 seconds between presses
+        if (timeSinceLastPress > 3000) {
+          keyPressCount.current = 1;
+        } else {
+          keyPressCount.current++;
+        }
+
+        lastKeyPressTime.current = now;
+
+        // Open panel after 10 presses
+        if (keyPressCount.current >= 10) {
+          setShowDevPanel(true);
+          keyPressCount.current = 0;
+        }
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [user?.email]);
+
+  // Dev panel token manipulation handlers
+  const handleAddTokens = async (amount: number) => {
+    const newUsage = {
+      ...tokenUsage,
+      textInput: tokenUsage.textInput + amount,
+      total: tokenUsage.total + amount
+    };
+    updateTokenUsage(newUsage);
+    await saveTokenUsage(newUsage);
+  };
+
+  const handleResetTokens = async () => {
+    const resetUsage = {
+      textInput: 0,
+      textInputCached: 0,
+      textOutput: 0,
+      audioInput: 0,
+      audioInputCached: 0,
+      audioOutput: 0,
+      total: 0
+    };
+    updateTokenUsage(resetUsage);
+    await saveTokenUsage(resetUsage);
   };
 
   if (isLoadingAuth) {
@@ -374,7 +462,9 @@ function HomeContent() {
         onClose={() => setShowLimitModal(false)}
         remainingTokens={
           user && userUsage
-            ? getUserTokenLimit(userUsage.stripe_price_id) - tokenUsage.total
+            // 10-4-25: Use database total_tokens_granted for modal remaining tokens display
+            ? userUsage.total_tokens_granted - tokenUsage.total
+            // LEGACY 10-4-25: ? getUserTokenLimit(userUsage.stripe_price_id) - tokenUsage.total
             : USAGE_CONFIG.ANONYMOUS_TOKEN_LIMIT - tokenUsage.total
         }
         user={user}
@@ -394,7 +484,9 @@ function HomeContent() {
           )}
           {' '}
           {tokenUsage.total}/
-          {user && userUsage ? getUserTokenLimit(userUsage.stripe_price_id) : USAGE_CONFIG.ANONYMOUS_TOKEN_LIMIT} tokens
+          {/* 10-4-25: Use database total_tokens_granted for UI display */}
+          {user && userUsage ? userUsage.total_tokens_granted : USAGE_CONFIG.ANONYMOUS_TOKEN_LIMIT} tokens
+          {/* LEGACY 10-4-25: {user && userUsage ? getUserTokenLimit(userUsage.stripe_price_id) : USAGE_CONFIG.ANONYMOUS_TOKEN_LIMIT} tokens */}
           {isConnected && tokenUsage.total > 0 && (
             <span className="text-[#ececec] ml-2">
               (Session: {tokenUsage.total})
@@ -402,6 +494,18 @@ function HomeContent() {
           )}
         </p>
       </div>
+
+      {/* Dev Token Panel - Only for chancewoodle@gmail.com */}
+      {user?.email === 'chancewoodle@gmail.com' && (
+        <DevTokenPanel
+          isOpen={showDevPanel}
+          onClose={() => setShowDevPanel(false)}
+          currentTokens={tokenUsage.total}
+          tokenLimit={user && userUsage ? userUsage.total_tokens_granted : USAGE_CONFIG.ANONYMOUS_TOKEN_LIMIT}
+          onAddTokens={handleAddTokens}
+          onReset={handleResetTokens}
+        />
+      )}
     </div>
   );
 }

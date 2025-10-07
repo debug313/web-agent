@@ -41,8 +41,8 @@ export async function POST(
       );
     }
 
-    // 3. Get the call record
-    const call = callRegistry.get(id);
+    // 3. Get the call record from Supabase (re-enabled after migration)
+    const call = await callRegistry.get(id);
     if (!call) {
       // Enhanced logging to diagnose 404 issues
       const stats = callRegistry.getStats();
@@ -55,7 +55,7 @@ export async function POST(
       );
     }
 
-    // 3. Parse and validate webhook payload
+    // 4. Parse and validate webhook payload
     const body = await req.json();
     const parsed = webhookSchema.safeParse(body);
 
@@ -67,10 +67,10 @@ export async function POST(
       );
     }
 
-    // 4. Check for cancellation flag
+    // 5. Check for cancellation flag
     const wasCancelled = call.cancellationRequested === true;
 
-    // 5. Update call record based on status and cancellation
+    // 6. Update call record based on status and cancellation
     const updates: Partial<CallRecord> = {
       status: wasCancelled && parsed.data.status === 'completed'
         ? 'cancelled'  // Override status if user cancelled
@@ -117,8 +117,8 @@ export async function POST(
       updates.endTime = updates.endTime || Date.now();
     }
 
-    // 6. Apply updates to registry
-    const updateSuccess = callRegistry.update(id, updates);
+    // 7. Apply updates to Supabase
+    const updateSuccess = await callRegistry.update(id, updates);
 
     if (!updateSuccess) {
       console.error('Failed to update call record:', id);
@@ -128,7 +128,7 @@ export async function POST(
       );
     }
 
-    // 6. Log the update for debugging
+    // 8. Log the update for debugging
     console.log(`Call ${id} updated to status: ${parsed.data.status}`);
 
     // 7. Return success response

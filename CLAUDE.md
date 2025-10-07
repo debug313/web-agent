@@ -151,6 +151,33 @@ SELECT text_input_tokens, audio_input_tokens,
 FROM user_usage WHERE email = 'user@example.com'
 ```
 
+### Check Phone Call Records
+```sql
+-- View recent calls with status
+SELECT id, status,
+       to_timestamp(start_time / 1000) as start_time,
+       length(transcript) as transcript_length,
+       summary, error
+FROM phone_calls
+ORDER BY created_at DESC
+LIMIT 10;
+```
+
+## Vercel/Railway Logs
+
+```bash
+# Vercel - list works, logs times out, use API instead
+vercel list --token $VERCEL_TOKEN
+curl -s "https://api.vercel.com/v2/deployments/<deployment-id>/events" \
+  -H "Authorization: Bearer $VERCEL_TOKEN" | head -c 10000
+
+# Railway (may require login despite token)
+export RAILWAY_TOKEN=<token> && railway logs --service web-agent
+
+# Managing environment variables - CRITICAL: Use echo -n to prevent trailing \n
+echo -n "value" | vercel env add VAR_NAME preview --token $VERCEL_TOKEN
+```
+
 ## Environment Variables
 
 Required in .env.local:

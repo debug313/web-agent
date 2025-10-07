@@ -62,7 +62,7 @@ export async function POST(
     }
 
     // 3. Get the call record
-    const call = callRegistry.get(id);
+    const call = await callRegistry.get(id);
 
     if (!call) {
       return NextResponse.json(
@@ -83,7 +83,7 @@ export async function POST(
 
     if (!call.sid) {
       // Call hasn't been initiated with Twilio yet
-      callRegistry.update(id, {
+      await callRegistry.update(id, {
         status: 'cancelled',
         reason: 'cancelled_by_user',
         endTime: Date.now()
@@ -104,7 +104,7 @@ export async function POST(
     // }
 
     // 5. Set cancellation flag first (prevents race conditions)
-    callRegistry.update(id, {
+    await callRegistry.update(id, {
       cancellationRequested: true
     });
 

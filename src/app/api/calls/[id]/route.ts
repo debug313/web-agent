@@ -18,7 +18,7 @@ export async function GET(
     const { id } = await params;
 
     // Get the call record from registry
-    const call = callRegistry.get(id);
+    const call = await callRegistry.get(id);
 
     if (!call) {
       return NextResponse.json(

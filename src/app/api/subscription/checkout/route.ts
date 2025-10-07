@@ -4,8 +4,8 @@ import { supabase } from '@/lib/supabase';
 import { createServerSupabaseClient } from '@/lib/supabase-server';
 
 // Test: Moving Stripe initialization back to module level
-// Now that env vars are properly formatted (no trailing \n)
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
+// Trim env vars to handle any trailing whitespace or \n characters
+const stripe = new Stripe(process.env.STRIPE_SECRET_KEY?.trim() || '', {
   apiVersion: '2025-08-27.basil',
 });
 
@@ -123,32 +123,10 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Check if upgrade is valid based on current tier
-    if (isCurrentlyPro) {
-      // Pro users can't upgrade further
-      return NextResponse.json(
-        { error: 'You already have the Pro plan' },
-        { status: 400 }
-      );
-    }
-
-    if (isCurrentlyBasic && tier === 'basic') {
-      // Already on Basic, trying to buy Basic again
-      return NextResponse.json(
-        { error: 'You already have the Basic plan' },
-        { status: 400 }
-      );
-    }
-
-    // Allow these scenarios to proceed:
-    // - Free -> Basic
-    // - Free -> Pro
-    // - Basic -> Pro (upgrade)
-
     // 6. Get the appropriate price ID
     const priceId = tier === 'pro'
-      ? process.env.STRIPE_PRO_PRICE_ID
-      : process.env.STRIPE_BASIC_PRICE_ID;
+      ? process.env.STRIPE_PRO_PRICE_ID?.trim()
+      : process.env.STRIPE_BASIC_PRICE_ID?.trim();
 
     if (!priceId) {
       console.error(`Price ID not configured for ${tier} tier`);
@@ -158,7 +136,59 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // 7. Create Stripe Checkout Session
+    // 10-6-25: Check if user already has same tier
+    if (currentPriceId === priceId) {
+      return NextResponse.json(
+        { error: `You already have the ${tier === 'pro' ? 'Pro' : 'Basic'} plan` },
+        { status: 400 }
+      );
+    }
+
+    // 7. NEW 10-6-25: Detect if this is an upgrade/downgrade (user has existing subscription)
+    const hasActiveSubscription = !!userUsage.stripe_customer_id && !!currentPriceId;
+
+    if (hasActiveSubscription) {
+      // User has active subscription - use Subscriptions API for instant tier change
+      console.log(`User ${user.id} has active subscription, using Subscriptions API to change from ${currentPriceId} to ${priceId}`);
+
+      // Get their current active subscription
+      const subscriptions = await stripe.subscriptions.list({
+        customer: userUsage.stripe_customer_id,
+        status: 'active',
+        limit: 1,
+      });
+
+      if (subscriptions.data.length === 0) {
+        console.error(`No active subscription found for customer ${userUsage.stripe_customer_id}`);
+        return NextResponse.json(
+          { error: 'No active subscription found. Please contact support.' },
+          { status: 404 }
+        );
+      }
+
+      const subscription = subscriptions.data[0];
+
+      // Update subscription to new price (immediate change with proration)
+      const updatedSubscription = await stripe.subscriptions.update(subscription.id, {
+        items: [{
+          id: subscription.items.data[0].id,
+          price: priceId,
+        }],
+        proration_behavior: 'create_prorations',  // Credit/charge prorated amount
+      });
+
+      console.log(`Subscription ${subscription.id} updated: ${currentPriceId} -> ${priceId} (tier: ${tier})`);
+
+      // Return success without checkout URL (instant upgrade/downgrade)
+      return NextResponse.json({
+        upgraded: true,
+        subscriptionId: updatedSubscription.id,
+        tier: tier,
+        message: `Successfully ${tier === 'pro' ? 'upgraded to' : 'changed to'} ${tier === 'pro' ? 'Pro' : 'Basic'} plan`
+      });
+    }
+
+    // 8. User doesn't have subscription - create Stripe Checkout Session for new subscription
     const session = await stripe.checkout.sessions.create({
       payment_method_types: ['card'],
       line_items: [
@@ -168,8 +198,11 @@ export async function POST(req: NextRequest) {
         },
       ],
       mode: 'subscription',
-      // Pre-fill customer email
-      customer_email: user.email,
+      // 10-6-25: Reuse existing customer if available, otherwise create new with email
+      ...(userUsage.stripe_customer_id
+        ? { customer: userUsage.stripe_customer_id }
+        : { customer_email: user.email }
+      ),
       // Store user info in metadata for webhook processing
       metadata: {
         user_id: user.id,
@@ -177,12 +210,14 @@ export async function POST(req: NextRequest) {
         tier: tier
       },
       // Success and cancel URLs
-      success_url: `${process.env.NEXT_PUBLIC_APP_URL || req.headers.get('origin')}/?subscription=success`,
-      cancel_url: `${process.env.NEXT_PUBLIC_APP_URL || req.headers.get('origin')}/?subscription=cancelled`,
+      success_url: `${process.env.NEXT_PUBLIC_APP_URL?.trim() || req.headers.get('origin')}/?subscription=success`,
+      cancel_url: `${process.env.NEXT_PUBLIC_APP_URL?.trim() || req.headers.get('origin')}/?subscription=cancelled`,
       // Allow promotion codes (optional)
       allow_promotion_codes: true,
-      // Billing address collection (recommended for tax/fraud prevention)
-      billing_address_collection: 'auto',
+      // Billing address collection (not needed - Stripe uses IP + card location for tax)
+      // billing_address_collection: 'auto',
+      // Automatic tax calculation
+      automatic_tax: { enabled: true },
       // Configure trial period (optional - remove for immediate billing)
       // subscription_data: {
       //   trial_period_days: 7,
@@ -268,21 +303,21 @@ export async function GET(req: NextRequest) {
 
     // Create portal session with configuration ID
     // Build return URL with proper scheme
-    let returnUrl = process.env.NEXT_PUBLIC_APP_URL;
+    let returnUrl = process.env.NEXT_PUBLIC_APP_URL?.trim();
     if (!returnUrl) {
       const origin = req.headers.get('origin');
       if (origin && origin.startsWith('http')) {
         returnUrl = origin;
       } else {
-        // Fallback to hardcoded production URL if nothing else works
-        returnUrl = 'https://web-agent-one.vercel.app';
+        // Fallback to production domain
+        returnUrl = 'https://agentalex.ai';
       }
     }
 
     const portalSession = await stripe.billingPortal.sessions.create({
       customer: userUsage.stripe_customer_id,
       return_url: returnUrl,
-      configuration: process.env.STRIPE_PORTAL_CONFIG_ID,
+      configuration: process.env.STRIPE_PORTAL_CONFIG_ID?.trim(),
     });
 
     // Return portal URL

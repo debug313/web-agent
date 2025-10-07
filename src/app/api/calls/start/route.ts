@@ -97,8 +97,7 @@ export async function POST(req: NextRequest) {
     */
 
     // 3. Create call record
-    const callId = callRegistry.create(parsed.data);
-    console.log(`[CALL START] Created call record with ID: ${callId}`);
+    const callId = await callRegistry.create(parsed.data);
 
     // 4. Send to bridge WITH AUTH
     const BRIDGE_URL = process.env.TWILIO_BRIDGE_URL;
@@ -106,7 +105,7 @@ export async function POST(req: NextRequest) {
 
     if (!BRIDGE_URL) {
       console.error('TWILIO_BRIDGE_URL not configured');
-      callRegistry.update(callId, {
+      await callRegistry.update(callId, {
         status: 'failed',
         error: 'Bridge URL not configured'
       });
@@ -118,7 +117,7 @@ export async function POST(req: NextRequest) {
 
     if (!BRIDGE_SECRET) {
       console.error('BRIDGE_SECRET not configured');
-      callRegistry.update(callId, {
+      await callRegistry.update(callId, {
         status: 'failed',
         error: 'Bridge configuration error'
       });
@@ -145,7 +144,7 @@ export async function POST(req: NextRequest) {
       const errorText = await response.text();
       console.error('Bridge error:', errorText);
 
-      callRegistry.update(callId, {
+      await callRegistry.update(callId, {
         status: 'failed',
         error: `Bridge error: ${response.status}`
       });
@@ -160,7 +159,7 @@ export async function POST(req: NextRequest) {
     const bridgeResponse = await response.json();
 
     // 6. Update status to calling WITH the Twilio SID
-    callRegistry.update(callId, {
+    await callRegistry.update(callId, {
       status: 'calling',
       sid: bridgeResponse.sid  // Store Twilio's call identifier
     });

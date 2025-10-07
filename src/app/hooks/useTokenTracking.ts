@@ -1,7 +1,8 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { USAGE_CONFIG, getUserTokenLimit } from '@/lib/config';
+// LEGACY 10-4-25: Removed getUserTokenLimit import - now using database total_tokens_granted
+import { USAGE_CONFIG } from '@/lib/config';
 import type { User } from '@supabase/supabase-js';
 import type { UserUsage } from '@/lib/supabase';
 
@@ -18,9 +19,10 @@ export interface TokenUsage {
 interface UseTokenTrackingProps {
   user: User | null;
   userUsage: UserUsage | null;
+  userRef?: React.MutableRefObject<User | null>;
 }
 
-export function useTokenTracking({ user, userUsage }: UseTokenTrackingProps) {
+export function useTokenTracking({ user, userUsage, userRef }: UseTokenTrackingProps) {
   // Token tracking state
   const [tokenUsage, setTokenUsage] = useState<TokenUsage>({
     textInput: 0,
@@ -91,7 +93,10 @@ export function useTokenTracking({ user, userUsage }: UseTokenTrackingProps) {
     });
     console.log('  Grand total (excluding cached):', usage.total);
 
-    if (!user) {
+    // Use userRef.current to get the current user value (fixes stale closure bug)
+    const currentUser = userRef?.current;
+
+    if (!currentUser) {
       console.log('Anonymous user - storing in localStorage only');
       localStorage.setItem('token_usage', JSON.stringify(usage));
       console.log('========================================');
@@ -100,7 +105,7 @@ export function useTokenTracking({ user, userUsage }: UseTokenTrackingProps) {
 
     try {
       const payload = {
-        userId: user.id,
+        userId: currentUser.id,
         tokenUsage: usage,
         timestamp: new Date().toISOString()
       };
@@ -149,7 +154,7 @@ export function useTokenTracking({ user, userUsage }: UseTokenTrackingProps) {
     if (user && userUsage) {
       // Authenticated user - use token data from database
       currentTokens = tokenUsage.total;
-      tokenLimit = getUserTokenLimit(userUsage.stripe_price_id);
+      tokenLimit = userUsage.total_tokens_granted;
     } else {
       // Anonymous user - use current session token usage
       currentTokens = tokenUsage.total;
