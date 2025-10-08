@@ -267,8 +267,9 @@ function HomeContent() {
   const [showLimitModal, setShowLimitModal] = useState(false);
   const [showDevPanel, setShowDevPanel] = useState(false);
   const [showDebug, setShowDebug] = useState(false);
+  const [showDebugButton, setShowDebugButton] = useState(false);
 
-  // Title click detection (10 clicks in 3 seconds for dev/debug panels)
+  // Title click detection (10 clicks in 3 seconds for debug button + dev panel)
   const titleClickCount = useRef(0);
   const lastTitleClickTime = useRef(0);
 
@@ -367,11 +368,8 @@ function HomeContent() {
     }
   };
 
-  // Title click handler (10 clicks in 3 seconds for dev/debug panels)
+  // Title click handler (10 clicks in 3 seconds for debug button + dev panel)
   const handleTitleClick = () => {
-    // Only for whitelisted email
-    if (user?.email !== 'chancewoodle@gmail.com') return;
-
     const now = Date.now();
     const timeSinceLastClick = now - lastTitleClickTime.current;
 
@@ -384,10 +382,15 @@ function HomeContent() {
 
     lastTitleClickTime.current = now;
 
-    // Open both panels after 10 clicks
+    // After 10 clicks: Show debug button for everyone, dev panel only for whitelisted
     if (titleClickCount.current >= 10) {
-      setShowDebug(true);
-      setShowDevPanel(true);
+      setShowDebugButton(true);
+
+      // Dev panel only for whitelisted email
+      if (user?.email === 'chancewoodle@gmail.com') {
+        setShowDevPanel(true);
+      }
+
       titleClickCount.current = 0;
     }
   };
@@ -440,6 +443,7 @@ function HomeContent() {
         setUserText={setUserText}
         onSendText={handleSendText}
         showDebug={showDebug}
+        showDebugButton={showDebugButton}
         onTitleClick={handleTitleClick}
       />
 

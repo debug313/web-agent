@@ -24,6 +24,7 @@ export type AppProps = {
   setUserText?: (text: string) => void;
   onSendText?: () => void;
   showDebug?: boolean;
+  showDebugButton?: boolean;
   onTitleClick?: () => void;
 };
 
@@ -41,6 +42,7 @@ export function App({
   setUserText,
   onSendText,
   showDebug = false,
+  showDebugButton = false,
   onTitleClick,
 }: AppProps) {
   const [mounted, setMounted] = useState(false);
@@ -60,13 +62,15 @@ export function App({
             {title}
           </h1>
           <div className="flex gap-2">
-            <Button
-              onClick={() => setShowDebugLocal(!showDebugLocal)}
-              variant="outline"
-              className="text-sm text-[#ececec]"
-            >
-              Debug
-            </Button>
+            {showDebugButton && (
+              <Button
+                onClick={() => setShowDebugLocal(!showDebugLocal)}
+                variant="outline"
+                className="text-sm text-[#ececec]"
+              >
+                Debug
+              </Button>
+            )}
             {isConnected && (
               <Button
                 onClick={toggleMute}
