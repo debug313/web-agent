@@ -6,7 +6,6 @@ import {
 } from '@openai/agents/realtime';
 import { History } from '@/app/components/History';
 import { Button } from '@/app/components/ui/Button';
-import Events from '@/app/components/Events';
 import { useEffect, useState } from 'react';
 
 export type AppProps = {
@@ -24,6 +23,8 @@ export type AppProps = {
   userText?: string;
   setUserText?: (text: string) => void;
   onSendText?: () => void;
+  showDebug?: boolean;
+  onTitleClick?: () => void;
 };
 
 export function App({
@@ -39,18 +40,28 @@ export function App({
   userText = '',
   setUserText,
   onSendText,
+  showDebug = false,
+  onTitleClick,
 }: AppProps) {
   const [mounted, setMounted] = useState(false);
-  const [showDebug, setShowDebug] = useState(false);
+  const [showDebugLocal, setShowDebugLocal] = useState(false);
   useEffect(() => setMounted(true), []);
+
+  // Use passed showDebug if provided, otherwise use local state
+  const debugVisible = showDebug || showDebugLocal;
   return (
     <div className="min-h-screen bg-[#1a1a1a] text-[#ececec]">
       <div className="max-w-4xl mx-auto px-4 py-4">
         <header className="flex justify-between items-center pb-6 border-b border-[#404040]">
-          <h1 className="text-xl font-semibold">{title}</h1>
+          <h1
+            className="text-xl font-semibold cursor-pointer select-none"
+            onClick={onTitleClick}
+          >
+            {title}
+          </h1>
           <div className="flex gap-2">
             <Button
-              onClick={() => setShowDebug(!showDebug)}
+              onClick={() => setShowDebugLocal(!showDebugLocal)}
               variant="outline"
               className="text-sm text-[#ececec]"
             >
@@ -154,9 +165,9 @@ export function App({
         </main>
 
         {/* Debug Panels - Hidden by Default */}
-        {showDebug && mounted && (
+        {debugVisible && mounted && (
           <div className="border-t border-[#404040] pt-6 mt-6">
-            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+            <div className="grid gap-4 md:grid-cols-2">
               {/* MCP Tools */}
               <div className="p-4 border border-[#404040] rounded-lg bg-[#2f2f2f]">
                 <h3 className="text-sm font-semibold mb-3">MCP Tools</h3>
@@ -187,14 +198,6 @@ export function App({
                       </pre>
                     </details>
                   ))}
-                </div>
-              </div>
-
-              {/* Transport Events */}
-              <div className="p-4 border border-[#404040] rounded-lg bg-[#2f2f2f]">
-                <h3 className="text-sm font-semibold mb-3">Transport Events</h3>
-                <div className="max-h-64 overflow-y-auto">
-                  <Events isExpanded={false} />
                 </div>
               </div>
             </div>

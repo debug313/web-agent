@@ -4,9 +4,8 @@ import {
   RealtimeAgent,
   RealtimeOutputGuardrail,
 } from '@openai/agents/realtime';
-import { useState, useEffect, useRef } from 'react';
+import { useState, useRef } from 'react';
 import { App } from '@/app/components/App';
-import { hostedMcpTool } from '@openai/agents'; // Remove if not using MCP tools
 import { CameraCapture } from '@/app/components/CameraCapture';
 import { UsageLimitModal } from '@/app/components/UsageLimitModal';
 import { DevTokenPanel } from '@/app/components/DevTokenPanel';
@@ -267,10 +266,11 @@ function HomeContent() {
   const { logClientEvent } = useEvent();
   const [showLimitModal, setShowLimitModal] = useState(false);
   const [showDevPanel, setShowDevPanel] = useState(false);
+  const [showDebug, setShowDebug] = useState(false);
 
-  // Dev panel key combo detection (Alt+Shift+T x10)
-  const keyPressCount = useRef(0);
-  const lastKeyPressTime = useRef(0);
+  // Title click detection (10 clicks in 3 seconds for dev/debug panels)
+  const titleClickCount = useRef(0);
+  const lastTitleClickTime = useRef(0);
 
   // Initialize subscription hook first to get user state
   // Load anonymous token usage from localStorage before hooks (for transfer on signup)
@@ -367,38 +367,30 @@ function HomeContent() {
     }
   };
 
-  // Dev panel key combo detection (Alt+Shift+T x10)
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      // Only for whitelisted email
-      if (user?.email !== 'chancewoodle@gmail.com') return;
+  // Title click handler (10 clicks in 3 seconds for dev/debug panels)
+  const handleTitleClick = () => {
+    // Only for whitelisted email
+    if (user?.email !== 'chancewoodle@gmail.com') return;
 
-      // Check for Alt+Shift+T
-      if (e.altKey && e.shiftKey && e.key === 'T') {
-        e.preventDefault(); // Prevent any browser default
-        const now = Date.now();
-        const timeSinceLastPress = now - lastKeyPressTime.current;
+    const now = Date.now();
+    const timeSinceLastClick = now - lastTitleClickTime.current;
 
-        // Reset counter if more than 3 seconds between presses
-        if (timeSinceLastPress > 3000) {
-          keyPressCount.current = 1;
-        } else {
-          keyPressCount.current++;
-        }
+    // Reset counter if more than 3 seconds between clicks
+    if (timeSinceLastClick > 3000) {
+      titleClickCount.current = 1;
+    } else {
+      titleClickCount.current++;
+    }
 
-        lastKeyPressTime.current = now;
+    lastTitleClickTime.current = now;
 
-        // Open panel after 10 presses
-        if (keyPressCount.current >= 10) {
-          setShowDevPanel(true);
-          keyPressCount.current = 0;
-        }
-      }
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [user?.email]);
+    // Open both panels after 10 clicks
+    if (titleClickCount.current >= 10) {
+      setShowDebug(true);
+      setShowDevPanel(true);
+      titleClickCount.current = 0;
+    }
+  };
 
   // Dev panel token manipulation handlers
   const handleAddTokens = async (amount: number) => {
@@ -447,6 +439,8 @@ function HomeContent() {
         userText={userText}
         setUserText={setUserText}
         onSendText={handleSendText}
+        showDebug={showDebug}
+        onTitleClick={handleTitleClick}
       />
 
       <div className="fixed bottom-4 right-4 z-50">
