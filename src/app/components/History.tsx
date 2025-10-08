@@ -1,18 +1,26 @@
-import { RealtimeItem } from '@openai/agents/realtime';
+import { RealtimeItem, TransportEvent } from '@openai/agents/realtime';
 import { TextMessage } from './messages/TextMessage';
 import { FunctionCallMessage } from './messages/FunctionCall';
 
 export type HistoryProps = {
   history: RealtimeItem[];
+  events: TransportEvent[];
 };
 
-export function History({ history }: HistoryProps) {
+export function History({ history, events }: HistoryProps) {
+  // Find the index of the last AI message
+  const lastAiMessageIndex = history.reduce((lastIndex, item, currentIndex) => {
+    if (item.type === 'message' && item.role === 'assistant') {
+      return currentIndex;
+    }
+    return lastIndex;
+  }, -1);
   return (
     <div
       className="space-y-4 w-full"
       id="chatHistory"
     >
-      {history.map((item) => {
+      {history.map((item, index) => {
         if (item.type === 'function_call') {
           return <FunctionCallMessage message={item} key={item.itemId} />;
         }
@@ -22,6 +30,7 @@ export function History({ history }: HistoryProps) {
         }
 
         if (item.type === 'message') {
+          const isLastAiMessage = index === lastAiMessageIndex && item.role === 'assistant';
           return (
             <TextMessage
               text={
@@ -46,6 +55,8 @@ export function History({ history }: HistoryProps) {
                   : ''
               }
               isUser={item.role === 'user'}
+              showOrb={isLastAiMessage}
+              events={events}
               key={item.itemId}
             />
           );

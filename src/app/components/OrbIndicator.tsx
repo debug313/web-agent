@@ -6,6 +6,7 @@ type OrbState = 'idle' | 'listening' | 'speaking';
 
 interface OrbIndicatorProps {
   events: TransportEvent[];
+  inline?: boolean;
 }
 
 /**
@@ -15,7 +16,7 @@ interface OrbIndicatorProps {
  * - listening: Pulsing animation when user speaks
  * - speaking: Swirling gradient when AI responds
  */
-export function OrbIndicator({ events }: OrbIndicatorProps) {
+export function OrbIndicator({ events, inline = false }: OrbIndicatorProps) {
   const [orbState, setOrbState] = useState<OrbState>('idle');
 
   useEffect(() => {
@@ -44,9 +45,14 @@ export function OrbIndicator({ events }: OrbIndicatorProps) {
     }
   }, [events]);
 
+  const containerClass = inline ? 'relative' : 'fixed top-20 right-6 z-30';
+  const sizeClass = inline ? 'w-8 h-8' : 'w-12 h-12';
+  const glowBlur = inline ? 'blur(4px)' : 'blur(8px)';
+  const innerInset = inline ? 'inset-1' : 'inset-2';
+
   return (
-    <div className="fixed top-20 right-6 z-30">
-      <div className="relative w-12 h-12">
+    <div className={containerClass}>
+      <div className={`relative ${sizeClass}`}>
         {/* Outer glow */}
         <div
           className={`absolute inset-0 rounded-full transition-all duration-500 ${
@@ -56,13 +62,13 @@ export function OrbIndicator({ events }: OrbIndicatorProps) {
           }`}
           style={{
             background: 'radial-gradient(circle, rgba(99, 102, 241, 0.4), transparent 70%)',
-            filter: 'blur(8px)',
+            filter: glowBlur,
           }}
         />
 
         {/* Main orb */}
         <div
-          className={`absolute inset-2 rounded-full ${
+          className={`absolute ${innerInset} rounded-full ${
             orbState === 'listening' ? 'orb-pulse' :
             orbState === 'speaking' ? 'orb-swirl' :
             'orb-breathe'

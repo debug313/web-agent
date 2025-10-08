@@ -6,7 +6,6 @@ import {
 } from '@openai/agents/realtime';
 import { History } from '@/app/components/History';
 import { Button } from '@/app/components/ui/Button';
-import { OrbIndicator } from '@/app/components/OrbIndicator';
 import { useEffect, useState, useRef } from 'react';
 
 export type AppProps = {
@@ -68,9 +67,6 @@ export function App({
 
   return (
     <div className="fixed inset-0 flex flex-col bg-[#1a1a1a] text-[#ececec]">
-      {/* Orb Indicator */}
-      {isConnected && <OrbIndicator events={events} />}
-
       <div className="flex flex-col h-full max-w-4xl mx-auto w-full">
         {/* Header - Fixed at top */}
         <header className="flex-shrink-0 flex justify-between items-center px-4 py-4 border-b border-[#404040]">
@@ -122,7 +118,7 @@ export function App({
 
             {history && history.length > 0 ? (
               <>
-                <History history={history} />
+                <History history={history} events={events} />
                 <div ref={messagesEndRef} />
               </>
             ) : (
