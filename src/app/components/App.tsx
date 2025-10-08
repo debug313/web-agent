@@ -66,7 +66,7 @@ export function App({
   const debugVisible = showDebug || showDebugLocal;
 
   return (
-    <div className="flex flex-col h-screen bg-[#1a1a1a] text-[#ececec]">
+    <div className="fixed inset-0 flex flex-col bg-[#1a1a1a] text-[#ececec]">
       <div className="flex flex-col h-full max-w-4xl mx-auto w-full">
         {/* Header - Fixed at top */}
         <header className="flex-shrink-0 flex justify-between items-center px-4 py-4 border-b border-[#404040]">
