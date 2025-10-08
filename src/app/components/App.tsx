@@ -31,7 +31,7 @@ export type AppProps = {
 };
 
 export function App({
-  title = 'Personal Assistant',
+  title = 'Agent Alex',
   isConnected,
   isMuted,
   toggleMute,
