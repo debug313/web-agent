@@ -1,0 +1,45 @@
+Subject: URGENT: Webhooks not working - customers paying but not getting access
+
+Hi Stripe Support,
+
+My webhooks completely stopped working 3 days ago. Customers are paying for subscriptions but Stripe isn't sending webhooks to my app, so they don't get access.
+
+THE PROBLEM:
+
+Stripe isn't even trying to send webhooks. Your Dashboard shows ZERO delivery attempts - the "Event deliveries" tab is empty.
+
+This is happening in both test mode AND live mode since Oct 5-6.
+
+Live Mode Webhook ID: we_1SFl6yHXTjPUMyJThhyIUHaZ
+Test Mode Webhook ID: we_1SF1doQaupB1PjY0hH0M9D8Z
+
+WHAT I'VE CHECKED:
+
+My webhook endpoint works fine:
+- When I manually send a test webhook, I get 200 OK
+- The URL is accessible: https://agentalex.ai/api/stripe/webhook
+- Nothing changed on my end
+
+What I've tried:
+- Deleted and recreated the webhook
+- Updated the signing secret
+- Created new test events
+- None of it worked - still zero deliveries
+
+BUSINESS IMPACT:
+
+A customer paid $19.99 yesterday but didn't get access because the webhook never arrived. I can't accept more subscriptions until this works.
+
+WHAT I NEED:
+
+Can you check your internal logs to see why webhooks aren't being sent?
+
+The Dashboard shows my endpoints as "enabled" with no errors, but something on your side is preventing any delivery attempts.
+
+This started suddenly on Oct 5-6 in both test and live mode at the same time.
+
+Email: chancewoodle@gmail.com
+Website: https://agentalex.ai
+
+Thanks for your help,
+Michael

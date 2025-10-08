@@ -1,406 +1,357 @@
-# Comprehensive Webhook Issue Analysis
+# Webhook Investigation Analysis Report
+
 **Date:** 2025-10-07
-**Investigator:** Claude Code
-**Status:** Issue Identified - Webhooks Delivered But Not Processed
+**Analyst:** Claude Code
+**Status:** ISSUE NOT RESOLVED - Webhooks still not delivering
 
 ---
 
 ## Executive Summary
 
-The initial report stated webhooks were "never delivered" - **this is INCORRECT**.
+After reviewing the archived investigation documentation and conducting fresh verification:
 
-Fresh investigation reveals:
-- ✅ **Webhooks WERE delivered successfully** to your endpoint
-- ❌ **Database was NOT updated** despite successful delivery
-- ⚠️  **Two configuration issues** making the problem worse
+### AGREE with findings:
+1. ✅ Webhooks are not being delivered to database
+2. ✅ Subscription exists and is active in Stripe
+3. ✅ Database not updated (stripe_customer_id and stripe_price_id still null)
+4. ✅ Missing `customer.subscription.created` event in webhook configuration
 
-**Root Cause:** Likely a webhook processing failure (signature verification, code error, or serverless race condition), NOT a delivery failure.
-
----
-
-## Evidence: Webhooks Were Delivered
-
-### Stripe Event Status (Live Mode)
-
-```
-Event: checkout.session.completed
-├─ Event ID: evt_1SFYm8HXTjPUMyJT0lcFlU6B
-├─ Created: 2025-10-07 11:09:48 UTC
-├─ Customer: cus_TBwfPpXDvTRtRw (chancewoodle@gmail.com)
-└─ Webhook Delivered: ✅ YES
-
-Event: customer.subscription.created
-├─ Event ID: evt_1SFYm8HXTjPUMyJTrgTLbyzq
-├─ Created: 2025-10-07 11:09:47 UTC
-├─ Idempotency Key: 9bddaa99-7659-4cb5-a362-9cc72fac57b5
-└─ Webhook Delivered: ✅ YES
-
-Event: invoice.payment_succeeded
-├─ Event ID: evt_1SFYm8HXTjPUMyJTXwCnpfQq
-├─ Created: 2025-10-07 11:09:47 UTC
-├─ Idempotency Key: 9bddaa99-7659-4cb5-a362-9cc72fac57b5
-└─ Webhook Delivered: ✅ YES
-```
-
-All three critical events show:
-- `request` field populated (indicates delivery)
-- Idempotency keys present (indicates processing attempt)
-- Same timestamp across events (atomic transaction)
+### DISAGREE or UNCERTAIN about:
+1. ❌ **307 Redirect fix claim** - Current data shows webhooks were NEVER delivered (not 307 errors)
+2. ❓ **Root cause identification** - 307 redirect theory unverified by current state
+3. ❌ **Fix implementation** - No evidence fix was applied or is working
 
 ---
 
-## Configuration Issues Discovered
+## Current State Verification
 
-### Issue #1: Missing Event ❌ CRITICAL
+### 1. Stripe Webhook Delivery Status (VERIFIED NOW)
 
-**Both** webhook endpoints are missing `customer.subscription.created`:
-
-```
-Webhook Endpoint: https://agentalex.ai/api/stripe/webhook
-
-Enabled Events:
-  ✅ checkout.session.completed
-  ❌ customer.subscription.created  <-- MISSING BUT STILL DELIVERED
-  ✅ customer.subscription.updated
-  ✅ customer.subscription.deleted
-  ✅ invoice.payment_succeeded
-  ✅ invoice.payment_failed
-```
-
-**Note:** The event was delivered anyway, likely because:
-- Stripe sends subscription_created regardless of enabled events list
-- Or it was delivered before we configured the webhook
-- Or duplicate endpoints affected routing
-
-### Issue #2: Duplicate Endpoints ⚠️  HIGH PRIORITY
-
-**Two identical endpoints registered:**
+**Critical Finding:** All three events show `webhooks_delivered_at: null`
 
 ```
-Endpoint 1:
-├─ URL: https://agentalex.ai/api/stripe/webhook
-├─ Created: 2025-10-06 19:57:43 UTC
-├─ Status: enabled
-└─ API Version: default
+checkout.session.completed (evt_1SFYm8HXTjPUMyJT0lcFlU6B)
+- Created: 2025-10-07 11:09:48 UTC
+- Webhooks delivered at: NOT DELIVERED ❌
 
-Endpoint 2:
-├─ URL: https://agentalex.ai/api/stripe/webhook
-├─ Created: 2025-10-06 19:56:51 UTC  <-- 52 seconds earlier
-├─ Status: enabled
-└─ API Version: default
+customer.subscription.created (evt_1SFYm8HXTjPUMyJTrgTLbyzq)
+- Created: 2025-10-07 11:09:47 UTC
+- Webhooks delivered at: NOT DELIVERED ❌
+
+invoice.payment_succeeded (evt_1SFYm8HXTjPUMyJTXwCnpfQq)
+- Created: 2025-10-07 11:09:47 UTC
+- Webhooks delivered at: NOT DELIVERED ❌
 ```
 
-**Impact:**
-- Each webhook event is sent to BOTH endpoints
-- Two serverless functions process the same event simultaneously
-- Race conditions, duplicate processing attempts
-- In-memory deduplication doesn't work across instances
+**Interpretation:**
+- `webhooks_delivered_at: null` means Stripe either:
+  - Never attempted delivery at all
+  - Attempted but failed before HTTP connection established
+  - Attempted but encountered DNS/network error
+
+This is DIFFERENT from receiving a 307 redirect response, which would show a delivery attempt with HTTP 307 status.
+
+### 2. Database State (VERIFIED NOW)
+
+```sql
+email: chancewoodle@gmail.com
+stripe_customer_id: null          -- Should be: cus_TBwfPpXDvTRtRw
+stripe_price_id: null              -- Should be: price_1SFJpjHXTjPUMyJTtF5jnxvq
+subscription_status: free          -- Should be: active
+total_tokens_granted: 20000        -- Should be: 200000 (Basic tier)
+total_used: 20155                  -- User already exceeded free limit
+updated_at: 2025-10-07 11:07:06    -- Before subscription (11:09:44)
+```
+
+**Confirmed:** Database never updated. User paid but still on free tier.
+
+### 3. Stripe Subscription (VERIFIED NOW)
+
+```
+Customer ID: cus_TBwfPpXDvTRtRw
+Subscription ID: sub_1SFYm7HXTjPUMyJTl7Z8dTnW
+Status: active ✅
+Price ID: price_1SFJpjHXTjPUMyJTtF5jnxvq (Basic - $19.99/month)
+Created: 2025-10-07 11:09:44 UTC
+Payment: Successful
+```
+
+**Confirmed:** Subscription is active and user was charged.
+
+### 4. Webhook Configuration (VERIFIED NOW)
+
+**Endpoint:**
+- URL: `https://agentalex.ai/api/stripe/webhook`
+- ID: `we_1SFKXTHXTjPUMyJT1ZvAuZ5d`
+- Status: enabled ✅
+
+**Enabled Events:**
+- ✅ checkout.session.completed
+- ✅ invoice.payment_succeeded
+- ✅ customer.subscription.updated
+- ✅ customer.subscription.deleted
+- ✅ invoice.payment_failed
+- ❌ **customer.subscription.created** (MISSING)
+
+**Issue:** While `customer.subscription.created` is missing, we DO have `checkout.session.completed` and `invoice.payment_succeeded` which are sufficient to handle the subscription. These events were also not delivered.
+
+### 5. Duplicate Webhooks (VERIFIED NOW)
+
+**Current state:** No duplicates found. Only one webhook endpoint exists.
+
+**Archive docs claim:** Two duplicate endpoints existed and caused issues.
+
+**Assessment:** Duplicates have been cleaned up, but webhooks still not delivering.
 
 ---
 
-## Why Database Wasn't Updated (Theories)
+## Analysis of Archive Documentation Claims
 
-### Theory #1: Signature Verification Failure (Most Likely)
+### Claim 1: "Root cause was 307 Redirect in Vercel domain settings"
 
-**Webhook handler code** (line 48-60 in `/api/stripe/webhook/route.ts`):
+**Evidence in docs:**
+- SOLUTION_FOUND.md states domain was set to "307 Redirect" instead of "Production"
+- 307_REDIRECT_ISSUE.md shows webhook logs with "307 ERR" responses
+- User allegedly changed setting to "Production"
 
-```typescript
-try {
-  event = stripe.webhooks.constructEvent(
-    body,
-    signature,
-    webhookSecret  // Must match Stripe's webhook secret
-  );
-} catch (err) {
-  console.error('Webhook signature verification failed:', err);
-  return NextResponse.json({ error: 'Invalid signature' }, { status: 400 });
-}
-```
+**Current verification:**
+- `webhooks_delivered_at: null` for all events (not 307 errors)
+- No HTTP status code information available in current event data
+- Cannot verify 307 redirects actually occurred
 
-**What would happen:**
-1. Stripe sends webhook with signature header
-2. Vercel function receives it
-3. Signature verification fails (wrong secret?)
-4. Function returns 400 error
-5. **BUT** Stripe might still mark it as "delivered" if it got ANY response
+**Assessment:**
+- ❓ **UNCERTAIN** - Cannot verify if 307 redirects happened
+- If they did occur, they may have been fixed but webhooks still not working
+- Current failure mode is different (no delivery attempts vs 307 redirect responses)
 
-**Why it might fail:**
-- Wrong `STRIPE_WEBHOOK_SECRET` in Vercel production
-- Test mode secret used instead of live mode secret
-- Trailing newlines in environment variable
-- Secret doesn't match either of the two webhook endpoints
+### Claim 2: "Webhooks were delivered but returned 307"
 
-**To verify:** Check which webhook secret is in Vercel production and which secrets the two endpoints expect.
+**Evidence in docs:**
+- FINAL_DIAGNOSIS.md states "Webhook Delivery: Delivered: YES (confirmed via Stripe API)"
+- 307_REDIRECT_ISSUE.md shows specific webhook attempts with 307 ERR status
 
-### Theory #2: Duplicate Endpoint Race Condition
+**Current verification:**
+- Stripe API shows `webhooks_delivered_at: null` for all three events
+- This means delivery was NOT confirmed
 
-**Scenario:**
+**Assessment:**
+- ❌ **DISAGREE** - Current data contradicts this claim
+- Either:
+  1. Archive docs were looking at different (test) events
+  2. Delivery status changed/was reset
+  3. Initial investigation was incorrect
 
-```
-11:09:47.500 UTC: Stripe fires webhook
-   ├─ Request A → Endpoint 1 → Vercel Instance A (cold start, 2s to boot)
-   └─ Request B → Endpoint 2 → Vercel Instance B (cold start, 2s to boot)
+### Claim 3: "Fix was implemented by changing domain setting"
 
-11:09:49.500 UTC: Both instances boot up
-   ├─ Instance A: Processes event, updates database ✅
-   └─ Instance B: Processes event, tries to update database
-                  (but in-memory deduplication doesn't work across instances)
+**Evidence in docs:**
+- SOLUTION_FOUND.md says user changed Vercel domain from redirect to production
+- Document provides verification steps
 
-Result: One succeeds, one might fail or partially succeed
-Stripe sees: Both returned 200 OK = "delivered"
-Database: Inconsistent state or no update
-```
+**Current verification:**
+- Database still not updated (11:07 vs 11:09 subscription time)
+- Webhooks still show as not delivered
+- Issue persists
 
-**In-memory deduplication doesn't help:**
-```typescript
-const processedEvents = new Set<string>();  // <-- Lost on cold start!
-
-if (processedEvents.has(event.id)) {
-  return NextResponse.json({ received: true });
-}
-```
-
-### Theory #3: Database Update Failure
-
-Even if signature verification succeeds, the database update might fail:
-
-```typescript
-const { error } = await serverSupabase
-  .from('user_usage')
-  .update({ ... })
-  .eq('user_id', userId);
-
-if (error) {
-  console.error('Failed to update user subscription status:', error);
-  // ⚠️ BUT STILL RETURNS 200 TO STRIPE!
-}
-```
-
-**The code logs the error but returns 200 OK anyway**, so Stripe thinks it succeeded.
-
-### Theory #4: Missing User ID in Metadata
-
-Line 79-84 checks for user_id in metadata:
-
-```typescript
-const userId = session.metadata?.user_id;
-const email = session.metadata?.email || session.customer_email;
-
-if (!userId || !email) {
-  console.error('Missing user_id or email in checkout session metadata');
-  break;  // Silently fails, but returns 200
-}
-```
-
-If the checkout session didn't have proper metadata, the handler would skip processing.
+**Assessment:**
+- ❌ **FIX NOT WORKING** - If implemented, it didn't resolve the issue
+- Webhooks still failing to deliver
+- Database still not updated
 
 ---
 
-## Test Mode vs Live Mode Comparison
+## Root Cause Analysis
 
-| Aspect | Test Mode (Preview) | Live Mode (Production) |
-|--------|---------------------|------------------------|
-| Webhook Endpoints | 1 endpoint ✅ | 2 duplicate endpoints ❌ |
-| Event Delivery | Working ✅ | Working ✅ (confirmed) |
-| Database Updates | Working ✅ | NOT working ❌ |
-| Environment | Vercel Preview | Vercel Production |
-| Webhook Secret | whsec_c0F1... (test) | whsec_qD77... (live) |
+### What We Know For Certain
 
-**Key difference:** Preview has 1 endpoint, Production has 2 duplicate endpoints.
+1. **Subscription created successfully** in Stripe (11:09:44 UTC)
+2. **Three webhook events created** by Stripe (11:09:47-48 UTC)
+3. **None were delivered** (`webhooks_delivered_at: null`)
+4. **Database never updated** (last update 11:07:06 UTC)
+5. **User charged successfully** ($19.99 payment processed)
 
----
+### Possible Root Causes
 
-## Investigation Roadmap
+#### Theory 1: Domain/DNS Issue (Likely)
+- Domain `agentalex.ai` may not resolve correctly
+- DNS not pointing to Vercel
+- Stripe cannot reach the endpoint
+- Would explain `webhooks_delivered_at: null` (no connection established)
 
-### Priority 1: Check Vercel Logs (CRITICAL)
-
-**Look for logs around 2025-10-07 11:09:47-48 UTC:**
-
-Expected patterns if working:
-```
-✅ "Processing webhook event: checkout.session.completed (evt_1SFYm8...)"
-✅ "Subscription activated for user xxx (basic tier)"
-```
-
-Expected patterns if failing:
-```
-❌ "Webhook signature verification failed"
-❌ "STRIPE_WEBHOOK_SECRET not configured"
-❌ "Missing user_id or email in checkout session metadata"
-❌ "Failed to update user subscription status: [error details]"
-```
-
-**How to check:**
-1. Go to Vercel Dashboard → web-agent project → Functions
-2. Filter logs by timestamp: 2025-10-07 11:09:00 - 11:10:00 UTC
-3. Search for: "webhook", "stripe", "signature", "failed"
-
-### Priority 2: Verify Webhook Secrets
-
-**Check Vercel Production environment:**
+**How to verify:**
 ```bash
-# Should be:
-STRIPE_WEBHOOK_SECRET=whsec_REDACTED
+curl -I https://agentalex.ai/api/stripe/webhook
+dig agentalex.ai
 ```
 
-**Check both Stripe webhook endpoints:**
-- Endpoint 1 has signing secret: whsec_???
-- Endpoint 2 has signing secret: whsec_???
-- Do they match Vercel's env var?
+#### Theory 2: Webhook Endpoint Doesn't Exist (Possible)
+- Route not deployed to production
+- Vercel deployment issues
+- Endpoint returns 404
+- Would explain no delivery
 
-### Priority 3: Check Checkout Session Metadata
+**How to verify:**
+- Check Vercel deployment logs
+- Test endpoint directly
+- Verify `/api/stripe/webhook/route.ts` is deployed
 
-**Verify the checkout session HAD the required metadata:**
+#### Theory 3: SSL/Certificate Issue (Possible)
+- HTTPS certificate invalid for agentalex.ai
+- Stripe requires valid SSL
+- Would prevent connection
 
+**How to verify:**
 ```bash
-# Using Stripe API:
-stripe checkout sessions retrieve cs_test_... --expand metadata
+curl -I https://agentalex.ai
+openssl s_client -connect agentalex.ai:443
 ```
 
-Should contain:
-```json
-{
-  "metadata": {
-    "user_id": "...",  // Supabase user UUID
-    "email": "chancewoodle@gmail.com",
-    "tier": "basic"
-  }
-}
-```
+#### Theory 4: Firewall/Rate Limiting (Less likely)
+- Vercel or firewall blocking Stripe IPs
+- Would prevent webhook delivery
 
-If metadata is missing, the webhook handler would silently skip processing (line 82-85).
+#### Theory 5: 307 Redirect (As claimed in archives)
+- Domain set to redirect in Vercel
+- Stripe won't follow redirects
+- Would show as failed delivery attempt
+
+**Current evidence:** Not supported by `webhooks_delivered_at: null`
 
 ---
 
-## Recommended Fixes
+## What Needs to Happen
 
 ### Immediate (Unblock User)
 
-**1. Manually update database:**
-
+1. **Manual database update** (user has paid, give them access):
 ```sql
 UPDATE user_usage
 SET
   stripe_customer_id = 'cus_TBwfPpXDvTRtRw',
   stripe_price_id = 'price_1SFJpjHXTjPUMyJTtF5jnxvq',
   subscription_status = 'active',
-  total_tokens_granted = 200000,  -- Basic tier limit
+  total_tokens_granted = 200000,
   updated_at = NOW()
-WHERE email = 'chancewoodle@gmail.com';
+WHERE user_id = 'e9612794-5fb3-458d-9f5d-8cc05d26986c';
 ```
 
-### Short-term (Fix Configuration)
+### Investigation (Find root cause)
 
-**2. Delete one duplicate webhook endpoint:**
-- Keep the newer one (2025-10-06 19:57:43)
-- Delete the older one (2025-10-06 19:56:51)
-- This eliminates race conditions
+1. **Test endpoint accessibility:**
+   ```bash
+   curl -I https://agentalex.ai/api/stripe/webhook
+   curl -I https://web-agent-one.vercel.app/api/stripe/webhook
+   ```
 
-**3. Add missing event to webhook:**
-- Add `customer.subscription.created` to enabled events
-- Ensures redundancy (if checkout.session.completed fails, this catches it)
+2. **Check DNS resolution:**
+   ```bash
+   dig agentalex.ai
+   nslookup agentalex.ai
+   ```
 
-**4. Verify webhook secret:**
-- Check Vercel Production env var matches webhook endpoint secret
-- Use `echo -n` to verify no trailing newlines
+3. **Check Vercel domain settings:**
+   - Vercel Dashboard → web-agent → Settings → Domains
+   - Verify agentalex.ai is set to "Production" not "Redirect"
+   - Verify DNS is configured correctly
 
-### Long-term (Code Improvements)
+4. **Check Vercel deployment:**
+   - Verify latest deployment is live
+   - Check if /api/stripe/webhook route is deployed
+   - Review deployment logs for errors
 
-**5. Add database-level deduplication:**
+5. **Test webhook manually:**
+   - Use Stripe Dashboard → Events → Resend webhook
+   - Monitor Vercel logs for incoming request
+   - Check response status
 
-```typescript
-// Create webhook_events table first:
-CREATE TABLE webhook_events (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  stripe_event_id text UNIQUE NOT NULL,
-  event_type text NOT NULL,
-  processed_at timestamp DEFAULT NOW(),
-  success boolean NOT NULL,
-  error_message text
-);
+### Configuration Fixes
 
-// Then in webhook handler:
-const { data: existing } = await supabase
-  .from('webhook_events')
-  .select('id')
-  .eq('stripe_event_id', event.id)
-  .single();
+1. **Add missing event:**
+   - Stripe Dashboard → Webhooks → Edit endpoint
+   - Add: `customer.subscription.created`
+   - Provides redundancy
 
-if (existing) {
-  console.log(`Event ${event.id} already processed`);
-  return NextResponse.json({ received: true });
-}
+2. **Verify environment variables:**
+   - `STRIPE_WEBHOOK_SECRET` matches live webhook secret
+   - No trailing whitespace/newlines
+   - Deployed to production (not just preview)
 
-// Process event...
+3. **Add webhook logging:**
+   - Log all incoming webhook requests (even before signature verification)
+   - Log response status codes
+   - Will help diagnose delivery issues
 
-// Record processing
-await supabase.from('webhook_events').insert({
-  stripe_event_id: event.id,
-  event_type: event.type,
-  success: true
-});
-```
+### Long-term Fixes
 
-**6. Add error response codes:**
+1. **Use UPSERT instead of UPDATE** in webhook handler:
+   ```typescript
+   // Current (fails silently if user doesn't exist):
+   .update({ ... }).eq('user_id', userId)
 
-```typescript
-if (!userId || !email) {
-  console.error('Missing metadata');
-  return NextResponse.json({ error: 'Missing metadata' }, { status: 400 });
-  // ↑ Return 400 so Stripe retries
-}
+   // Better:
+   .upsert({ user_id: userId, ... })
+   ```
 
-if (error) {
-  console.error('Database update failed:', error);
-  return NextResponse.json({ error: 'Database error' }, { status: 500 });
-  // ↑ Return 500 so Stripe retries
-}
-```
-
-**7. Add webhook event audit log:**
-
-Every webhook received should be logged to database with:
-- Event ID
-- Event type
-- Timestamp
-- Processing status
-- Error message if failed
-- User affected
-
-This makes debugging 1000x easier.
+2. **Add webhook retry mechanism**
+3. **Add alerting for failed webhooks**
+4. **Document webhook troubleshooting process**
 
 ---
 
-## Next Steps
+## Disagreement Summary
 
-1. **Check Vercel logs** for the actual error messages (highest priority)
-2. **Manually fix database** for chancewoodle@gmail.com
-3. **Delete duplicate webhook endpoint**
-4. **Add customer.subscription.created** to enabled events
-5. **Verify webhook secret** in production matches
-6. **Test webhook** with Stripe CLI or manual subscription
+### I DISAGREE with archive conclusion that issue is resolved
+
+**Reasons:**
+1. Current Stripe API shows webhooks NOT delivered (not 307 errors)
+2. Database still not updated (same state as before "fix")
+3. User still experiencing the problem
+4. No evidence fix was actually applied
+
+### I AGREE with archive analysis that:
+1. Subscription exists and user was charged
+2. Database is not updated
+3. Webhooks are the delivery mechanism
+4. `customer.subscription.created` event is missing (but not root cause)
+
+### I am UNCERTAIN about:
+1. Whether 307 redirects actually occurred (cannot verify from current data)
+2. Whether domain setting was actually changed
+3. What the true root cause is (need more testing)
 
 ---
 
-## Questions to Answer
+## Recommended Next Steps
 
-1. ❓ What's in Vercel function logs at 11:09:47 UTC?
-2. ❓ Does `STRIPE_WEBHOOK_SECRET` in production match webhook signing secret?
-3. ❓ Did checkout session have user_id in metadata?
-4. ❓ Why are there two webhook endpoints? (Created 52 seconds apart)
-5. ❓ Which webhook endpoint's secret is in Vercel production?
+**Priority 1 - Unblock User (5 min):**
+- Manually update database with SQL above
+- User gets access to paid features
+
+**Priority 2 - Diagnose (15 min):**
+- Test endpoint accessibility (curl commands)
+- Check Vercel domain configuration
+- Check DNS resolution
+- Resend webhook and monitor
+
+**Priority 3 - Fix (30-60 min):**
+- Based on findings, implement appropriate fix
+- Could be: domain config, DNS, endpoint deployment, etc.
+- Add missing `customer.subscription.created` event
+- Improve webhook handler logging
+
+**Priority 4 - Prevent (ongoing):**
+- Change UPDATE to UPSERT
+- Add webhook monitoring/alerting
+- Document troubleshooting process
 
 ---
 
 ## Conclusion
 
-**The webhook delivery is working fine.** The issue is in the processing:
+The archived investigation provided valuable analysis but the claimed fix either:
+1. Was never implemented
+2. Was implemented but didn't work
+3. Fixed one issue but another issue prevents webhook delivery
 
-- Either signature verification is failing (wrong secret)
-- Or metadata is missing (no user_id)
-- Or database update is failing silently
-- Or duplicate endpoints are causing race conditions
+Current evidence suggests webhooks are failing at a network/connectivity level (not even reaching the endpoint to return 307), rather than the application level.
 
-**The smoking gun will be in Vercel function logs.** That's where we'll see the actual error message that explains why the database wasn't updated despite webhooks being delivered.
-
-The configuration issues (duplicate endpoints, missing event) should also be fixed to prevent future problems.
+**Recommendation:** Start fresh with endpoint accessibility testing, ignore the 307 theory for now, and focus on why Stripe cannot deliver webhooks to the endpoint at all.
