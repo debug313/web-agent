@@ -268,6 +268,7 @@ function HomeContent() {
   const [showDevPanel, setShowDevPanel] = useState(false);
   const [showDebug, setShowDebug] = useState(false);
   const [showDebugButton, setShowDebugButton] = useState(false);
+  const [showCameraModal, setShowCameraModal] = useState(false);
 
   // Title click detection (10 clicks in 3 seconds for debug button + dev panel)
   const titleClickCount = useRef(0);
@@ -428,6 +429,13 @@ function HomeContent() {
     );
   }
 
+  // Format token display string
+  const tokenDisplayString = user ? (
+    `${user.email?.split('@')[0]}: ${tokenUsage.total}/${user && userUsage ? userUsage.total_tokens_granted : USAGE_CONFIG.ANONYMOUS_TOKEN_LIMIT}`
+  ) : (
+    `Anonymous: ${tokenUsage.total}/${USAGE_CONFIG.ANONYMOUS_TOKEN_LIMIT}`
+  );
+
   return (
     <div className="relative">
       <App
@@ -445,14 +453,29 @@ function HomeContent() {
         showDebug={showDebug}
         showDebugButton={showDebugButton}
         onTitleClick={handleTitleClick}
+        onCameraClick={() => setShowCameraModal(true)}
+        tokenDisplay={tokenDisplayString}
       />
 
-      <div className="fixed bottom-4 right-4 z-50">
-        <CameraCapture
-          disabled={!isConnected}
-          onCapture={addImage}
-        />
-      </div>
+      {/* Camera Modal */}
+      {showCameraModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80">
+          <div className="relative bg-[#1a1a1a] rounded-lg max-w-2xl w-full mx-4">
+            <button
+              onClick={() => setShowCameraModal(false)}
+              className="absolute top-4 right-4 z-10 p-2 rounded-full bg-[#2f2f2f] hover:bg-[#3a3a3a] transition-colors"
+            >
+              <svg className="w-5 h-5 text-[#ececec]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
+            <CameraCapture
+              disabled={!isConnected}
+              onCapture={addImage}
+            />
+          </div>
+        </div>
+      )}
 
       {/* Usage Limit Modal */}
       <UsageLimitModal
@@ -468,30 +491,6 @@ function HomeContent() {
         user={user}
         userUsage={userUsage}
       />
-
-      {/* Usage Display */}
-      <div className="fixed bottom-4 left-4 z-40 bg-[#2f2f2f] border border-[#404040] rounded-lg p-2">
-        <p className="text-xs text-[#a0a0a0]">
-          {user ? (
-            <>
-              <span className="text-green-400 mr-2">●</span>
-              {user.email?.split('@')[0]}:
-            </>
-          ) : (
-            'Anonymous:'
-          )}
-          {' '}
-          {tokenUsage.total}/
-          {/* 10-4-25: Use database total_tokens_granted for UI display */}
-          {user && userUsage ? userUsage.total_tokens_granted : USAGE_CONFIG.ANONYMOUS_TOKEN_LIMIT} tokens
-          {/* LEGACY 10-4-25: {user && userUsage ? getUserTokenLimit(userUsage.stripe_price_id) : USAGE_CONFIG.ANONYMOUS_TOKEN_LIMIT} tokens */}
-          {isConnected && tokenUsage.total > 0 && (
-            <span className="text-[#ececec] ml-2">
-              (Session: {tokenUsage.total})
-            </span>
-          )}
-        </p>
-      </div>
 
       {/* Dev Token Panel - Only for chancewoodle@gmail.com */}
       {user?.email === 'chancewoodle@gmail.com' && (

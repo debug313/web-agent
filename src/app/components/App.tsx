@@ -6,7 +6,7 @@ import {
 } from '@openai/agents/realtime';
 import { History } from '@/app/components/History';
 import { Button } from '@/app/components/ui/Button';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 
 export type AppProps = {
   title?: string;
@@ -26,6 +26,8 @@ export type AppProps = {
   showDebug?: boolean;
   showDebugButton?: boolean;
   onTitleClick?: () => void;
+  onCameraClick?: () => void;
+  tokenDisplay?: string;
 };
 
 export function App({
@@ -44,17 +46,30 @@ export function App({
   showDebug = false,
   showDebugButton = false,
   onTitleClick,
+  onCameraClick,
+  tokenDisplay = 'Anonymous: 0/2000',
 }: AppProps) {
   const [mounted, setMounted] = useState(false);
   const [showDebugLocal, setShowDebugLocal] = useState(false);
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+
   useEffect(() => setMounted(true), []);
+
+  // Auto-scroll to bottom when new messages arrive
+  useEffect(() => {
+    if (history && history.length > 0) {
+      messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    }
+  }, [history]);
 
   // Use passed showDebug if provided, otherwise use local state
   const debugVisible = showDebug || showDebugLocal;
+
   return (
-    <div className="min-h-screen bg-[#1a1a1a] text-[#ececec]">
-      <div className="max-w-4xl mx-auto px-4 py-4">
-        <header className="flex justify-between items-center pb-6 border-b border-[#404040]">
+    <div className="flex flex-col h-screen bg-[#1a1a1a] text-[#ececec]">
+      <div className="flex flex-col h-full max-w-4xl mx-auto w-full">
+        {/* Header - Fixed at top */}
+        <header className="flex-shrink-0 flex justify-between items-center px-4 py-4 border-b border-[#404040]">
           <h1
             className="text-xl font-semibold cursor-pointer select-none"
             onClick={onTitleClick}
@@ -89,8 +104,9 @@ export function App({
             </Button>
           </div>
         </header>
-        {/* Main Chat Area */}
-        <main className="py-6">
+
+        {/* Messages Area - Scrollable */}
+        <main className="flex-1 overflow-y-auto px-4 py-6">
           <div className="max-w-3xl mx-auto">
             {outputGuardrailResult && (
               <div className="mb-4 p-3 border border-[#404040] rounded-lg bg-[#2f2f2f] text-sm">
@@ -101,7 +117,10 @@ export function App({
             )}
 
             {history && history.length > 0 ? (
-              <History history={history} />
+              <>
+                <History history={history} />
+                <div ref={messagesEndRef} />
+              </>
             ) : (
               <div className="flex items-center justify-center py-12">
                 <div className="max-w-2xl mx-auto text-center">
@@ -138,10 +157,55 @@ export function App({
                 </div>
               </div>
             )}
+          </div>
 
-            {/* Text Input */}
-            {isConnected && (
-              <div className="mt-6 flex gap-2">
+          {/* Debug Panels - Scrollable with messages */}
+          {debugVisible && mounted && (
+            <div className="max-w-3xl mx-auto border-t border-[#404040] pt-6 mt-6">
+              <div className="grid gap-4 md:grid-cols-2">
+                {/* MCP Tools */}
+                <div className="p-4 border border-[#404040] rounded-lg bg-[#2f2f2f]">
+                  <h3 className="text-sm font-semibold mb-3">MCP Tools</h3>
+                  {mcpTools.length === 0 ? (
+                    <p className="text-xs text-[#a0a0a0]">None</p>
+                  ) : (
+                    <ul className="space-y-1">
+                      {mcpTools.map((name) => (
+                        <li className="text-xs" key={name}>
+                          {name}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+
+                {/* Raw Events */}
+                <div className="p-4 border border-[#404040] rounded-lg bg-[#2f2f2f]">
+                  <h3 className="text-sm font-semibold mb-3">Raw Events</h3>
+                  <div className="max-h-64 overflow-y-auto text-xs">
+                    {events.slice(-10).map((event, index) => (
+                      <details key={index} className="mb-2">
+                        <summary className="cursor-pointer text-[#a0a0a0] hover:text-[#ececec]">
+                          {event.type}
+                        </summary>
+                        <pre className="mt-1 p-2 bg-[#1a1a1a] rounded text-[10px] overflow-x-auto">
+                          {JSON.stringify(event, null, 2)}
+                        </pre>
+                      </details>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+        </main>
+
+        {/* Input Area - Fixed at bottom */}
+        {isConnected && (
+          <div className="flex-shrink-0 border-t border-[#404040] bg-[#1a1a1a]">
+            <div className="max-w-3xl mx-auto px-4 py-3">
+              {/* Text Input Row */}
+              <div className="flex gap-2 mb-3">
                 <input
                   type="text"
                   value={userText}
@@ -152,56 +216,38 @@ export function App({
                     }
                   }}
                   placeholder="Type a message..."
-                  className="flex-1 px-4 py-2 bg-[#2f2f2f] border border-[#404040] rounded-lg text-[#ececec] placeholder-[#a0a0a0] focus:outline-none focus:border-[#606060]"
+                  className="flex-1 px-4 py-3 bg-[#2f2f2f] border border-[#404040] rounded-xl text-[#ececec] placeholder-[#a0a0a0] focus:outline-none focus:border-[#606060]"
                   disabled={!isConnected}
                 />
                 <Button
                   onClick={onSendText}
                   disabled={!isConnected || !userText.trim()}
                   variant="primary"
-                  className="px-6 text-sm text-gray-900"
+                  className="px-6 text-sm rounded-xl"
                 >
                   Send
                 </Button>
               </div>
-            )}
-          </div>
-        </main>
 
-        {/* Debug Panels - Hidden by Default */}
-        {debugVisible && mounted && (
-          <div className="border-t border-[#404040] pt-6 mt-6">
-            <div className="grid gap-4 md:grid-cols-2">
-              {/* MCP Tools */}
-              <div className="p-4 border border-[#404040] rounded-lg bg-[#2f2f2f]">
-                <h3 className="text-sm font-semibold mb-3">MCP Tools</h3>
-                {mcpTools.length === 0 ? (
-                  <p className="text-xs text-[#a0a0a0]">None</p>
-                ) : (
-                  <ul className="space-y-1">
-                    {mcpTools.map((name) => (
-                      <li className="text-xs" key={name}>
-                        {name}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
+              {/* Action Buttons Row */}
+              <div className="flex gap-3 items-center">
+                <button
+                  onClick={onCameraClick}
+                  disabled={!isConnected}
+                  className="flex items-center gap-2 px-4 py-2 bg-[#2f2f2f] border border-[#404040] rounded-lg text-sm text-[#ececec] hover:bg-[#3a3a3a] disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                >
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
+                  </svg>
+                  Camera
+                </button>
 
-              {/* Raw Events */}
-              <div className="p-4 border border-[#404040] rounded-lg bg-[#2f2f2f]">
-                <h3 className="text-sm font-semibold mb-3">Raw Events</h3>
-                <div className="max-h-64 overflow-y-auto text-xs">
-                  {events.slice(-10).map((event, index) => (
-                    <details key={index} className="mb-2">
-                      <summary className="cursor-pointer text-[#a0a0a0] hover:text-[#ececec]">
-                        {event.type}
-                      </summary>
-                      <pre className="mt-1 p-2 bg-[#1a1a1a] rounded text-[10px] overflow-x-auto">
-                        {JSON.stringify(event, null, 2)}
-                      </pre>
-                    </details>
-                  ))}
+                <div className="flex items-center gap-2 px-4 py-2 bg-[#2f2f2f]/50 border border-[#404040] rounded-lg text-xs text-[#a0a0a0]">
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
+                  </svg>
+                  {tokenDisplay}
                 </div>
               </div>
             </div>
