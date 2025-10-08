@@ -1,0 +1,89 @@
+'use client';
+import { useEffect, useState } from 'react';
+import { TransportEvent } from '@openai/agents/realtime';
+
+type OrbState = 'idle' | 'listening' | 'speaking';
+
+interface OrbIndicatorProps {
+  events: TransportEvent[];
+}
+
+/**
+ * OrbIndicator
+ * Visual indicator showing AI voice activity state
+ * - idle: Gentle breathing glow
+ * - listening: Pulsing animation when user speaks
+ * - speaking: Swirling gradient when AI responds
+ */
+export function OrbIndicator({ events }: OrbIndicatorProps) {
+  const [orbState, setOrbState] = useState<OrbState>('idle');
+
+  useEffect(() => {
+    if (events.length === 0) return;
+
+    const latestEvent = events[events.length - 1];
+
+    // User starts speaking - pulse animation
+    if (latestEvent.type === 'input_audio_buffer.speech_started') {
+      setOrbState('listening');
+    }
+    // User stops speaking - back to idle
+    else if (latestEvent.type === 'input_audio_buffer.speech_stopped') {
+      setOrbState('idle');
+    }
+    // AI starts speaking - swirl animation
+    else if (latestEvent.type === 'response.audio.delta' ||
+             latestEvent.type === 'response.audio_transcript.delta' ||
+             latestEvent.type === 'response.output_item.added') {
+      setOrbState('speaking');
+    }
+    // AI done speaking - back to idle
+    else if (latestEvent.type === 'response.done' ||
+             latestEvent.type === 'response.audio.done') {
+      setOrbState('idle');
+    }
+  }, [events]);
+
+  return (
+    <div className="fixed top-20 right-6 z-30">
+      <div className="relative w-12 h-12">
+        {/* Outer glow */}
+        <div
+          className={`absolute inset-0 rounded-full transition-all duration-500 ${
+            orbState === 'idle' ? 'orb-glow-idle' :
+            orbState === 'listening' ? 'orb-glow-listening' :
+            'orb-glow-speaking'
+          }`}
+          style={{
+            background: 'radial-gradient(circle, rgba(99, 102, 241, 0.4), transparent 70%)',
+            filter: 'blur(8px)',
+          }}
+        />
+
+        {/* Main orb */}
+        <div
+          className={`absolute inset-2 rounded-full ${
+            orbState === 'listening' ? 'orb-pulse' :
+            orbState === 'speaking' ? 'orb-swirl' :
+            'orb-breathe'
+          }`}
+          style={{
+            background: 'linear-gradient(135deg, #6366F1 0%, #8B5CF6 100%)',
+            boxShadow: '0 0 20px rgba(99, 102, 241, 0.6)',
+          }}
+        >
+          {/* Inner swirl effect */}
+          {orbState === 'speaking' && (
+            <div
+              className="absolute inset-0 rounded-full orb-swirl-inner"
+              style={{
+                background: 'conic-gradient(from 0deg, rgba(139, 92, 246, 0.8), rgba(99, 102, 241, 0.4), rgba(139, 92, 246, 0.8))',
+                filter: 'blur(4px)',
+              }}
+            />
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

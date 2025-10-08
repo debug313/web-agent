@@ -5,15 +5,15 @@ import * as React from "react";
 import { cn } from "@/app/components/ui/utils";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
   {
     variants: {
       variant: {
         ghost:
           "text-gray-800 disabled:text-gray-300 hover:bg-gray-100 hover:text-black",
-        primary: "bg-black text-white hover:bg-gray-800 disabled:bg-gray-300",
+        primary: "bg-gradient-to-r from-[#6366F1] to-[#8B5CF6] text-white hover:from-[#5558E3] hover:to-[#7C3AED] hover:shadow-lg hover:shadow-[#6366F1]/50 disabled:opacity-50 disabled:from-gray-400 disabled:to-gray-500",
         outline:
-          "border border-2 border-gray-100 text-gray-800 hover:bg-gray-100 hover:text-black",
+          "border border-2 border-[#6366F1] text-[#ececec] hover:bg-gradient-to-r hover:from-[#6366F1] hover:to-[#8B5CF6] hover:border-[#8B5CF6] hover:shadow-lg hover:shadow-[#6366F1]/30",
         stop: "bg-red-500 text-white hover:bg-red-600 disabled:bg-red-300",
       },
       size: {

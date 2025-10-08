@@ -38,12 +38,12 @@ export function History({ history }: HistoryProps) {
                           content.type === 'input_audio' ||
                           content.type === 'output_audio'
                         ) {
-                          return content.transcript ?? '⚫︎⚫︎⚫︎';
+                          return content.transcript ?? '';
                         }
                         return '';
                       })
                       .join('\n')
-                  : '⚫︎⚫︎⚫︎'
+                  : ''
               }
               isUser={item.role === 'user'}
               key={item.itemId}

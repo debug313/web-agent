@@ -6,6 +6,7 @@ import {
 } from '@openai/agents/realtime';
 import { History } from '@/app/components/History';
 import { Button } from '@/app/components/ui/Button';
+import { OrbIndicator } from '@/app/components/OrbIndicator';
 import { useEffect, useState, useRef } from 'react';
 
 export type AppProps = {
@@ -67,6 +68,9 @@ export function App({
 
   return (
     <div className="fixed inset-0 flex flex-col bg-[#1a1a1a] text-[#ececec]">
+      {/* Orb Indicator */}
+      {isConnected && <OrbIndicator events={events} />}
+
       <div className="flex flex-col h-full max-w-4xl mx-auto w-full">
         {/* Header - Fixed at top */}
         <header className="flex-shrink-0 flex justify-between items-center px-4 py-4 border-b border-[#404040]">
@@ -216,7 +220,7 @@ export function App({
                     }
                   }}
                   placeholder="Type a message..."
-                  className="flex-1 px-4 py-3 bg-[#2f2f2f] border border-[#404040] rounded-xl text-[#ececec] placeholder-[#a0a0a0] focus:outline-none focus:border-[#606060]"
+                  className="flex-1 px-4 py-3 bg-[#2f2f2f] border border-[#404040] rounded-xl text-[#ececec] placeholder-[#a0a0a0] focus:outline-none focus:border-[#6366F1] focus:shadow-lg focus:shadow-[#6366F1]/30 transition-all"
                   disabled={!isConnected}
                 />
                 <Button
