@@ -68,7 +68,13 @@
       "Bash(node:*)",
       "Bash(railway variables:*)",
       "Bash(npx vercel deploy:*)",
-      "WebFetch(domain:docs.stripe.com)"
+      "WebFetch(domain:docs.stripe.com)",
+      "Bash(git fetch:*)",
+      "Bash(git stash:*)",
+      "Bash(git pull:*)",
+      "WebFetch(domain:support.stripe.com)",
+      "Bash(STRIPE_SECRET_KEY=\"sk_live_REDACTED\" node scripts/check-webhook-status.js)",
+      "Bash(. .env.local)"
     ]
   },
   "enabledMcpjsonServers": [
