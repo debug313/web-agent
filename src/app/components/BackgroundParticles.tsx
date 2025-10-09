@@ -8,6 +8,7 @@ import { useEffect, useRef } from 'react';
  */
 export function BackgroundParticles() {
   const containerRef = useRef<HTMLDivElement>(null);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const instanceRef = useRef<any>(null);
 
   useEffect(() => {
@@ -15,7 +16,7 @@ export function BackgroundParticles() {
     if (typeof window === 'undefined' || !containerRef.current) return;
 
     // Dynamically import Sparticles (client-side only)
-    // @ts-ignore - Sparticles doesn't have TypeScript definitions
+    // @ts-expect-error - Sparticles doesn't have TypeScript definitions
     import('sparticles').then((module) => {
       const Sparticles = module.default;
 

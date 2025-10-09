@@ -16,6 +16,7 @@ interface AudioWaveOrbProps {
  */
 export function AudioWaveOrb({ events, isConnected }: AudioWaveOrbProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const waveRef = useRef<any>(null);
   const [orbState, setOrbState] = useState<OrbState>('idle');
   const audioContextRef = useRef<AudioContext | null>(null);
