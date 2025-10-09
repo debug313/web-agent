@@ -29,17 +29,12 @@ export interface UserUsage {
   id: string;
   user_id: string;
   email: string;
-  // DEPRECATED: Legacy timer fields - not actively tracked or enforced
-  // Database columns still exist for backward compatibility but are not used
-  // Application uses token-based tracking instead (see fields below)
-  seconds_used: number;  // DEPRECATED - always 0, reset monthly but never incremented
-  total_seconds_granted: number;  // DEPRECATED - not used for limit calculations
   subscription_status: 'free' | 'active' | 'cancelled';
   stripe_customer_id: string | null;
-  stripe_price_id: string | null;  // Added for tier identification
+  stripe_price_id: string | null;
   created_at: string;
   updated_at: string;
-  // Token tracking fields (ACTIVE - this is what determines usage limits)
+  // Token tracking fields
   text_input_tokens: number;
   text_input_cached_tokens: number;
   text_output_tokens: number;

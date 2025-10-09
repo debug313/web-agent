@@ -6,6 +6,8 @@ import {
 } from '@openai/agents/realtime';
 import { History } from '@/app/components/History';
 import { Button } from '@/app/components/ui/Button';
+import { AudioWaveOrb } from '@/app/components/AudioWaveOrb';
+import { BackgroundParticles } from '@/app/components/BackgroundParticles';
 import { useEffect, useState, useRef } from 'react';
 
 export type AppProps = {
@@ -66,10 +68,13 @@ export function App({
   const debugVisible = showDebug || showDebugLocal;
 
   return (
-    <div className="fixed inset-0 flex flex-col bg-[#1a1a1a] text-[#ececec]">
-      <div className="flex flex-col h-full max-w-4xl mx-auto w-full">
+    <div className="fixed inset-0 flex flex-col bg-black text-[#ececec]">
+      {/* Background Particles */}
+      <BackgroundParticles />
+
+      <div className="relative z-10 flex flex-col h-full max-w-4xl mx-auto w-full">
         {/* Header - Fixed at top */}
-        <header className="flex-shrink-0 flex justify-between items-center px-4 py-4 border-b border-[#404040]">
+        <header className="flex-shrink-0 flex justify-between items-center px-4 py-4 border-b border-[#404040]/50 backdrop-blur-sm bg-black/30">
           <h1
             className="text-xl font-semibold cursor-pointer select-none"
             onClick={onTitleClick}
@@ -107,9 +112,16 @@ export function App({
 
         {/* Messages Area - Scrollable */}
         <main className="flex-1 overflow-y-auto px-4 py-6">
+          {/* Audio Wave Orb - Centered above chat */}
+          {isConnected && (
+            <div className="flex justify-center mb-8 mt-4">
+              <AudioWaveOrb events={events} isConnected={isConnected} />
+            </div>
+          )}
+
           <div className="max-w-3xl mx-auto">
             {outputGuardrailResult && (
-              <div className="mb-4 p-3 border border-[#404040] rounded-lg bg-[#2f2f2f] text-sm">
+              <div className="mb-4 p-3 border border-[#404040]/50 rounded-lg bg-[#2f2f2f]/30 backdrop-blur-sm text-sm">
                 <span className="font-semibold">Guardrail:</span>{' '}
                 {outputGuardrailResult?.message ||
                   JSON.stringify(outputGuardrailResult)}
@@ -127,7 +139,7 @@ export function App({
                   <h2 className="text-lg font-medium mb-6 text-[#ececec]">What can I help with?</h2>
 
                   {/* Getting Started Bubble */}
-                  <div className="mb-6 p-4 bg-[#2f2f2f] border border-[#404040] rounded-lg text-left">
+                  <div className="mb-6 p-4 bg-[#2f2f2f]/30 backdrop-blur-sm border border-[#404040]/50 rounded-xl text-left shadow-lg shadow-purple-900/10">
                     <div className="text-sm text-[#ececec] font-medium mb-1">Getting Started</div>
                     <div className="text-sm text-[#a0a0a0]">
                       Press &quot;Connect&quot; and say hello to start the conversation
@@ -138,19 +150,19 @@ export function App({
                   <div className="space-y-3">
                     <div className="text-sm text-[#a0a0a0] mb-4">Try asking me to:</div>
 
-                    <div className="p-3 bg-[#2f2f2f]/50 border border-[#404040]/50 rounded-lg text-left hover:bg-[#2f2f2f] hover:border-[#404040] transition-colors cursor-pointer">
+                    <div className="p-3 bg-[#2f2f2f]/20 backdrop-blur-sm border border-[#404040]/30 rounded-xl text-left hover:bg-[#2f2f2f]/40 hover:border-[#6366F1]/30 transition-all cursor-pointer">
                       <div className="text-sm text-[#ececec]">&quot;Call my gym at [phone number] and cancel my membership&quot;</div>
                     </div>
 
-                    <div className="p-3 bg-[#2f2f2f]/50 border border-[#404040]/50 rounded-lg text-left hover:bg-[#2f2f2f] hover:border-[#404040] transition-colors cursor-pointer">
+                    <div className="p-3 bg-[#2f2f2f]/20 backdrop-blur-sm border border-[#404040]/30 rounded-xl text-left hover:bg-[#2f2f2f]/40 hover:border-[#6366F1]/30 transition-all cursor-pointer">
                       <div className="text-sm text-[#ececec]">&quot;Call this auto shop at [phone number] and ask about oil change pricing&quot;</div>
                     </div>
 
-                    <div className="p-3 bg-[#2f2f2f]/50 border border-[#404040]/50 rounded-lg text-left hover:bg-[#2f2f2f] hover:border-[#404040] transition-colors cursor-pointer">
+                    <div className="p-3 bg-[#2f2f2f]/20 backdrop-blur-sm border border-[#404040]/30 rounded-xl text-left hover:bg-[#2f2f2f]/40 hover:border-[#6366F1]/30 transition-all cursor-pointer">
                       <div className="text-sm text-[#ececec]">&quot;Look up [pizza/coffee/sushi] places near me&quot;</div>
                     </div>
 
-                    <div className="p-3 bg-[#2f2f2f]/50 border border-[#404040]/50 rounded-lg text-left hover:bg-[#2f2f2f] hover:border-[#404040] transition-colors cursor-pointer">
+                    <div className="p-3 bg-[#2f2f2f]/20 backdrop-blur-sm border border-[#404040]/30 rounded-xl text-left hover:bg-[#2f2f2f]/40 hover:border-[#6366F1]/30 transition-all cursor-pointer">
                       <div className="text-sm text-[#ececec]">&quot;Prank call my friend at [phone number] and tell him he won a Tesla robot&quot;</div>
                     </div>
                   </div>
@@ -202,7 +214,7 @@ export function App({
 
         {/* Input Area - Fixed at bottom */}
         {isConnected && (
-          <div className="flex-shrink-0 border-t border-[#404040] bg-[#1a1a1a]">
+          <div className="flex-shrink-0 border-t border-[#404040]/50 bg-black/30 backdrop-blur-md">
             <div className="max-w-3xl mx-auto px-4 py-3">
               {/* Text Input Row */}
               <div className="flex gap-2 mb-3">
@@ -216,14 +228,14 @@ export function App({
                     }
                   }}
                   placeholder="Type a message..."
-                  className="flex-1 px-4 py-3 bg-[#2f2f2f] border border-[#404040] rounded-xl text-[#ececec] placeholder-[#a0a0a0] focus:outline-none focus:border-[#6366F1] focus:shadow-lg focus:shadow-[#6366F1]/30 transition-all"
+                  className="flex-1 px-4 py-3 bg-[#2f2f2f]/40 backdrop-blur-sm border border-[#404040]/50 rounded-xl text-[#ececec] placeholder-[#a0a0a0] focus:outline-none focus:border-[#8B5CF6] focus:shadow-lg focus:shadow-[#8B5CF6]/30 transition-all"
                   disabled={!isConnected}
                 />
                 <Button
                   onClick={onSendText}
                   disabled={!isConnected || !userText.trim()}
                   variant="primary"
-                  className="px-6 text-sm rounded-xl"
+                  className="px-6 text-sm rounded-xl shadow-lg shadow-purple-900/20"
                 >
                   Send
                 </Button>
@@ -234,7 +246,7 @@ export function App({
                 <button
                   onClick={onCameraClick}
                   disabled={!isConnected}
-                  className="flex items-center gap-2 px-4 py-2 bg-[#2f2f2f] border border-[#404040] rounded-lg text-sm text-[#ececec] hover:bg-[#3a3a3a] disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                  className="flex items-center gap-2 px-4 py-2 bg-[#2f2f2f]/40 backdrop-blur-sm border border-[#404040]/50 rounded-xl text-sm text-[#ececec] hover:bg-[#3a3a3a]/60 hover:border-[#6366F1]/40 disabled:opacity-50 disabled:cursor-not-allowed transition-all"
                 >
                   <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
@@ -243,7 +255,7 @@ export function App({
                   Camera
                 </button>
 
-                <div className="flex items-center gap-2 px-4 py-2 bg-[#2f2f2f]/50 border border-[#404040] rounded-lg text-xs text-[#a0a0a0]">
+                <div className="flex items-center gap-2 px-4 py-2 bg-[#2f2f2f]/30 backdrop-blur-sm border border-[#404040]/40 rounded-xl text-xs text-[#a0a0a0]">
                   <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
                   </svg>
