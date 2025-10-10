@@ -64,22 +64,28 @@ export function ParticleWaveOrb({ events, isConnected }: ParticleWaveOrbProps) {
     if (!canvasRef.current || !isConnected) return;
 
     const canvas = canvasRef.current;
-    const ctx = canvas.getContext('2d');
+    const ctx = canvas.getContext('2d', { alpha: true, desynchronized: true });
     if (!ctx) return;
 
+    // Use 3x resolution for sharp rendering
+    const scale = 3;
     const width = canvas.width;
     const height = canvas.height;
     const centerY = height / 2;
 
-    // Initialize 600 particles (scaled for smaller orb)
+    // Enable smooth rendering
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+
+    // Initialize 600 particles (scaled for smaller orb at 3x resolution)
     const particleCount = 600;
     particlesRef.current = Array.from({ length: particleCount }, () => ({
       x: Math.random() * width,
       y: centerY,
       baseY: centerY,
       alpha: Math.random() * 0.6 + 0.4,
-      size: Math.random() * 1.5 + 0.5,
-      speed: Math.random() * 0.4 + 0.2,
+      size: (Math.random() * 1.5 + 0.5) * scale,
+      speed: (Math.random() * 0.4 + 0.2) * scale,
       audioScale: Math.random() * 0.5 + 0.5,
       hue: Math.random() * 60 + 260, // Purple-pink range
     }));
@@ -117,21 +123,21 @@ export function ParticleWaveOrb({ events, isConnected }: ParticleWaveOrbProps) {
       const mid = audioData.slice(11, 50).reduce((a, b) => a + b, 0) / 40 / 255;
       const high = audioData.slice(51, 64).reduce((a, b) => a + b, 0) / 14 / 255;
 
-      // Audio-reactive parameters (scaled for smaller orb)
-      let amplitude = 10;
+      // Audio-reactive parameters (scaled for smaller orb at 3x resolution)
+      let amplitude = 10 * scale;
       let frequency = 0.02;
       let particleColor = { h: 270, s: 70, l: 60 }; // Purple
 
       if (orbState === 'listening') {
-        amplitude = 15 + bass * 20;
+        amplitude = (15 + bass * 20) * scale;
         frequency = 0.025;
         particleColor = { h: 200, s: 80, l: 60 }; // Cyan
       } else if (orbState === 'speaking') {
-        amplitude = 18 + mid * 25;
+        amplitude = (18 + mid * 25) * scale;
         frequency = 0.03;
         particleColor = { h: 320, s: 75, l: 60 }; // Pink
       } else {
-        amplitude = 8 + bass * 5;
+        amplitude = (8 + bass * 5) * scale;
         frequency = 0.015;
       }
 
@@ -160,8 +166,8 @@ export function ParticleWaveOrb({ events, isConnected }: ParticleWaveOrbProps) {
         // Smooth interpolation to wave position
         particle.y += (waveY - particle.y) * 0.1;
 
-        // Draw particle with glow
-        const glowIntensity = 10 + high * 20;
+        // Draw particle with glow (scaled for high-res canvas)
+        const glowIntensity = (10 + high * 20) * scale;
         ctx.shadowBlur = glowIntensity;
         ctx.shadowColor = `hsla(${particleColor.h}, ${particleColor.s}%, ${particleColor.l}%, ${particle.alpha})`;
         ctx.fillStyle = `hsla(${particleColor.h}, ${particleColor.s}%, ${particleColor.l}%, ${particle.alpha})`;
@@ -276,14 +282,16 @@ export function ParticleWaveOrb({ events, isConnected }: ParticleWaveOrbProps) {
           }}
         />
 
-        {/* Canvas for particle wave */}
+        {/* Canvas for particle wave - render at 3x resolution for sharp edges */}
         <canvas
           ref={canvasRef}
           className="absolute inset-0 rounded-full"
-          width="96"
-          height="96"
+          width="288"
+          height="288"
           style={{
             mixBlendMode: 'screen',
+            width: '96px',
+            height: '96px',
           }}
         />
       </div>

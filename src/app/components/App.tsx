@@ -117,8 +117,8 @@ export function App({
           </div>
         )}
 
-        {/* Messages Area - Scrollable with top padding for orb */}
-        <main className={`flex-1 overflow-y-auto px-4 pb-6 ${isConnected ? 'pt-32' : 'pt-6'}`}>
+        {/* Messages Area - Scrollable with top padding for orb and glow */}
+        <main className={`flex-1 overflow-y-auto px-4 pb-6 ${isConnected ? 'pt-48' : 'pt-6'}`}>
           <div className="max-w-3xl mx-auto">
             {outputGuardrailResult && (
               <div className="mb-4 p-3 border border-[#404040]/50 rounded-lg bg-[#2f2f2f]/30 backdrop-blur-sm text-sm">
