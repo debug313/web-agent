@@ -7,7 +7,7 @@ type TextMessageProps = {
 
 export function TextMessage({ text, isUser }: TextMessageProps) {
   return (
-    <div className="py-3 border-b border-[#404040]/20 last:border-b-0">
+    <div className="py-3">
       <div className={`flex ${isUser ? 'justify-end' : 'justify-start'}`}>
         <div className={`${isUser ? 'max-w-[80%]' : 'max-w-full'}`}>
           <div className={`text-[#ececec] leading-relaxed whitespace-pre-wrap ${
