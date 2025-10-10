@@ -110,15 +110,15 @@ export function App({
           </div>
         </header>
 
+        {/* Audio Wave Orb - Fixed at top center, always visible */}
+        {isConnected && (
+          <div className="fixed top-20 left-1/2 -translate-x-1/2 z-50">
+            <AudioWaveOrb events={events} isConnected={isConnected} />
+          </div>
+        )}
+
         {/* Messages Area - Scrollable */}
         <main className="flex-1 overflow-y-auto px-4 py-6">
-          {/* Audio Wave Orb - Centered above chat */}
-          {isConnected && (
-            <div className="flex justify-center mb-8 mt-4">
-              <AudioWaveOrb events={events} isConnected={isConnected} />
-            </div>
-          )}
-
           <div className="max-w-3xl mx-auto">
             {outputGuardrailResult && (
               <div className="mb-4 p-3 border border-[#404040]/50 rounded-lg bg-[#2f2f2f]/30 backdrop-blur-sm text-sm">

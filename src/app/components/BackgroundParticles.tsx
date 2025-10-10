@@ -22,43 +22,43 @@ export function BackgroundParticles() {
 
       // Create particle instance with configuration
       instanceRef.current = new Sparticles(containerRef.current, {
-        // Particle count - keep low for performance
-        count: 50,
+        // Particle count - increase for visibility
+        count: 100,
 
         // Speed and direction
-        speed: 0.3,
-        minSpeed: 0.1,
-        maxSpeed: 0.5,
-        drift: 0.5,
+        speed: 0.5,
+        minSpeed: 0.2,
+        maxSpeed: 0.8,
+        drift: 1,
         direction: 45, // Diagonal flow
 
-        // Particle size
-        minSize: 1,
-        maxSize: 3,
+        // Particle size - make them more visible
+        minSize: 2,
+        maxSize: 5,
 
-        // Opacity
-        minAlpha: 0.1,
-        maxAlpha: 0.3,
+        // Opacity - increase for visibility
+        minAlpha: 0.3,
+        maxAlpha: 0.7,
 
         // Colors - purple, blue, pink gradient
         color: ['#8B5CF6', '#6366F1', '#A855F7', '#EC4899'],
 
-        // Glow effect
-        glow: 10,
-        glowSpeed: 0.3,
+        // Glow effect - increase
+        glow: 20,
+        glowSpeed: 0.5,
 
         // Shape
         shape: 'circle',
 
         // Parallax (depth effect)
-        parallax: 0.5,
+        parallax: 1,
 
         // Connection lines between particles
         connectParticles: true,
         connections: {
-          distance: 150,
-          lineWidth: 0.5,
-          opacity: 0.15,
+          distance: 200,
+          lineWidth: 1,
+          opacity: 0.3,
           color: ['#8B5CF6', '#6366F1'],
         },
 
@@ -83,8 +83,7 @@ export function BackgroundParticles() {
       ref={containerRef}
       className="fixed inset-0 pointer-events-none"
       style={{
-        zIndex: 0,
-        background: 'linear-gradient(180deg, #000000 0%, #0a0a0a 100%)',
+        zIndex: 1,
       }}
     />
   );
