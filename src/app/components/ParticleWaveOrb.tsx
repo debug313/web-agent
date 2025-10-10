@@ -71,15 +71,15 @@ export function ParticleWaveOrb({ events, isConnected }: ParticleWaveOrbProps) {
     const height = canvas.height;
     const centerY = height / 2;
 
-    // Initialize 1200 particles
-    const particleCount = 1200;
+    // Initialize 600 particles (scaled for smaller orb)
+    const particleCount = 600;
     particlesRef.current = Array.from({ length: particleCount }, () => ({
       x: Math.random() * width,
       y: centerY,
       baseY: centerY,
       alpha: Math.random() * 0.6 + 0.4,
-      size: Math.random() * 2 + 1,
-      speed: Math.random() * 0.5 + 0.3,
+      size: Math.random() * 1.5 + 0.5,
+      speed: Math.random() * 0.4 + 0.2,
       audioScale: Math.random() * 0.5 + 0.5,
       hue: Math.random() * 60 + 260, // Purple-pink range
     }));
@@ -117,21 +117,21 @@ export function ParticleWaveOrb({ events, isConnected }: ParticleWaveOrbProps) {
       const mid = audioData.slice(11, 50).reduce((a, b) => a + b, 0) / 40 / 255;
       const high = audioData.slice(51, 64).reduce((a, b) => a + b, 0) / 14 / 255;
 
-      // Audio-reactive parameters
-      let amplitude = 20;
+      // Audio-reactive parameters (scaled for smaller orb)
+      let amplitude = 10;
       let frequency = 0.02;
       let particleColor = { h: 270, s: 70, l: 60 }; // Purple
 
       if (orbState === 'listening') {
-        amplitude = 30 + bass * 40;
+        amplitude = 15 + bass * 20;
         frequency = 0.025;
         particleColor = { h: 200, s: 80, l: 60 }; // Cyan
       } else if (orbState === 'speaking') {
-        amplitude = 35 + mid * 50;
+        amplitude = 18 + mid * 25;
         frequency = 0.03;
         particleColor = { h: 320, s: 75, l: 60 }; // Pink
       } else {
-        amplitude = 15 + bass * 10;
+        amplitude = 8 + bass * 5;
         frequency = 0.015;
       }
 
@@ -217,27 +217,12 @@ export function ParticleWaveOrb({ events, isConnected }: ParticleWaveOrbProps) {
   };
 
   const colors = getRingColors();
-  const sizeClass = 'w-48 h-48'; // 192px orb
+  const sizeClass = 'w-24 h-24'; // 96px orb
 
   return (
     <div className="relative flex items-center justify-center">
       <div className={`relative ${sizeClass}`}>
         {/* Outer glow - most diffuse */}
-        <div
-          className={`absolute -inset-16 rounded-full transition-all duration-500 ${
-            orbState === 'idle'
-              ? 'orb-breathe'
-              : orbState === 'listening'
-              ? 'orb-pulse-fast'
-              : 'orb-pulse-medium'
-          }`}
-          style={{
-            background: `radial-gradient(circle, ${colors.outer}, transparent 70%)`,
-            filter: 'blur(80px)',
-          }}
-        />
-
-        {/* Mid glow */}
         <div
           className={`absolute -inset-8 rounded-full transition-all duration-500 ${
             orbState === 'idle'
@@ -247,12 +232,12 @@ export function ParticleWaveOrb({ events, isConnected }: ParticleWaveOrbProps) {
               : 'orb-pulse-medium'
           }`}
           style={{
-            background: `radial-gradient(circle, ${colors.mid}, transparent 65%)`,
+            background: `radial-gradient(circle, ${colors.outer}, transparent 70%)`,
             filter: 'blur(40px)',
           }}
         />
 
-        {/* Inner ring */}
+        {/* Mid glow */}
         <div
           className={`absolute -inset-4 rounded-full transition-all duration-500 ${
             orbState === 'idle'
@@ -262,8 +247,23 @@ export function ParticleWaveOrb({ events, isConnected }: ParticleWaveOrbProps) {
               : 'orb-pulse-medium'
           }`}
           style={{
-            background: `radial-gradient(circle, ${colors.inner}, transparent 60%)`,
+            background: `radial-gradient(circle, ${colors.mid}, transparent 65%)`,
             filter: 'blur(20px)',
+          }}
+        />
+
+        {/* Inner ring */}
+        <div
+          className={`absolute -inset-2 rounded-full transition-all duration-500 ${
+            orbState === 'idle'
+              ? 'orb-breathe'
+              : orbState === 'listening'
+              ? 'orb-pulse-fast'
+              : 'orb-pulse-medium'
+          }`}
+          style={{
+            background: `radial-gradient(circle, ${colors.inner}, transparent 60%)`,
+            filter: 'blur(10px)',
           }}
         />
 
@@ -272,7 +272,7 @@ export function ParticleWaveOrb({ events, isConnected }: ParticleWaveOrbProps) {
           className="absolute inset-0 rounded-full transition-all duration-500"
           style={{
             background: `radial-gradient(circle, ${colors.core}, transparent 50%)`,
-            filter: 'blur(10px)',
+            filter: 'blur(5px)',
           }}
         />
 
@@ -280,8 +280,8 @@ export function ParticleWaveOrb({ events, isConnected }: ParticleWaveOrbProps) {
         <canvas
           ref={canvasRef}
           className="absolute inset-0 rounded-full"
-          width="192"
-          height="192"
+          width="96"
+          height="96"
           style={{
             mixBlendMode: 'screen',
           }}
