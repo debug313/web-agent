@@ -6,8 +6,8 @@ import {
 } from '@openai/agents/realtime';
 import { History } from '@/app/components/History';
 import { Button } from '@/app/components/ui/Button';
-import { AudioWaveOrb } from '@/app/components/AudioWaveOrb';
-import { BackgroundParticles } from '@/app/components/BackgroundParticles';
+import { ParticleWaveOrb } from '@/app/components/ParticleWaveOrb';
+import { AtmosphericBackground } from '@/app/components/AtmosphericBackground';
 import { useEffect, useState, useRef } from 'react';
 
 export type AppProps = {
@@ -69,8 +69,8 @@ export function App({
 
   return (
     <div className="fixed inset-0 flex flex-col bg-black text-[#ececec]">
-      {/* Background Particles */}
-      <BackgroundParticles />
+      {/* Atmospheric Background Streaks */}
+      <AtmosphericBackground />
 
       <div className="relative z-10 flex flex-col h-full max-w-4xl mx-auto w-full">
         {/* Header - Fixed at top */}
@@ -110,10 +110,10 @@ export function App({
           </div>
         </header>
 
-        {/* Audio Wave Orb - Fixed at top center, always visible */}
+        {/* Particle Wave Orb - Fixed at top center, always visible */}
         {isConnected && (
           <div className="fixed top-20 left-1/2 -translate-x-1/2 z-50">
-            <AudioWaveOrb events={events} isConnected={isConnected} />
+            <ParticleWaveOrb events={events} isConnected={isConnected} />
           </div>
         )}
 
