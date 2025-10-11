@@ -380,6 +380,27 @@ export function useRealtimeSession({
       await session.current?.mute(false);
       setIsMuted(false);
       logClientEvent({ type: 'unmuted' });
+
+      // Diagnostic logging for audio track state after unmute
+      setTimeout(() => {
+        // Access the underlying WebRTC peer connection
+        // Using any because connectionState structure isn't fully typed
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const connectionState = (session.current as any)?.connectionState;
+        const peerConnection = connectionState?.peerConnection;
+        const audioSender = peerConnection?.getSenders().find((s: RTCRtpSender) => s.track?.kind === 'audio');
+
+        logClientEvent({
+          type: 'audio_track_diagnostic',
+          action: 'after_unmute',
+          trackExists: !!audioSender?.track,
+          trackEnabled: audioSender?.track?.enabled,
+          trackReadyState: audioSender?.track?.readyState, // 'live' or 'ended'
+          trackMuted: audioSender?.track?.muted, // browser-level mute
+          peerConnectionState: peerConnection?.connectionState,
+          iceConnectionState: peerConnection?.iceConnectionState,
+        });
+      }, 500); // Small delay to let state settle
     } else {
       await session.current?.mute(true);
       setIsMuted(true);
