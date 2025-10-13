@@ -141,10 +141,37 @@ export function App({
                   <h2 className="text-lg font-medium mb-6 text-[#ececec]">What can I help with?</h2>
 
                   {/* Getting Started Bubble */}
-                  <div className="mb-6 p-4 bg-[#2f2f2f]/30 backdrop-blur-sm border border-[#404040]/50 rounded-xl text-left shadow-lg shadow-purple-900/10">
+                  <div className="mb-4 p-4 bg-[#2f2f2f]/30 backdrop-blur-sm border border-[#404040]/50 rounded-xl text-left shadow-lg shadow-purple-900/10">
                     <div className="text-sm text-[#ececec] font-medium mb-1">Getting Started</div>
                     <div className="text-sm text-[#a0a0a0]">
                       Press &quot;Connect&quot; and say hello to start the conversation
+                    </div>
+                  </div>
+
+                  {/* Capabilities Section */}
+                  <div className="mb-6 p-4 bg-[#2f2f2f]/20 backdrop-blur-sm border border-[#404040]/30 rounded-xl text-left">
+                    <div className="text-sm text-[#ececec] font-medium mb-3">What I can do</div>
+                    <div className="space-y-2 text-sm text-[#a0a0a0]">
+                      <div className="flex items-start gap-2">
+                        <span className="text-[#8B5CF6] mt-0.5">•</span>
+                        <span>Make phone calls to any number</span>
+                      </div>
+                      <div className="flex items-start gap-2">
+                        <span className="text-[#8B5CF6] mt-0.5">•</span>
+                        <span>Search the web for businesses and information</span>
+                      </div>
+                      <div className="flex items-start gap-2">
+                        <span className="text-[#8B5CF6] mt-0.5">•</span>
+                        <span>Understand images via camera</span>
+                      </div>
+                      <div className="flex items-start gap-2">
+                        <span className="text-[#8B5CF6] mt-0.5">•</span>
+                        <span>Speak and understand multiple languages</span>
+                      </div>
+                      <div className="flex items-start gap-2">
+                        <span className="text-[#8B5CF6] mt-0.5">•</span>
+                        <span>Plan complex multi-step tasks</span>
+                      </div>
                     </div>
                   </div>
 
