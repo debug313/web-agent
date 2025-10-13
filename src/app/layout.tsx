@@ -11,7 +11,7 @@ export const metadata: Metadata = {
     siteName: 'Agent Alex',
     type: 'website',
     images: [{
-      url: '/og-image.jpg',
+      url: 'https://www.agentalex.ai/og-image.jpg',
       alt: 'Agent Alex - AI Voice Assistant',
     }],
   },
@@ -19,7 +19,7 @@ export const metadata: Metadata = {
     card: 'summary_large_image',
     title: 'Agent Alex - AI Voice Assistant That Makes Phone Calls',
     description: 'AI voice assistant that makes real phone calls on your behalf. Talk to Alex and let it handle your calls.',
-    images: ['/og-image.jpg'],
+    images: ['https://www.agentalex.ai/og-image.jpg'],
   },
 };
 
