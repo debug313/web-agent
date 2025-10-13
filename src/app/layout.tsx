@@ -6,7 +6,7 @@ export const metadata: Metadata = {
   description: 'AI voice assistant that makes real phone calls on your behalf. Talk to Alex, tell it who to call and what to say, and it handles the entire conversation for you.',
   openGraph: {
     title: 'Agent Alex - AI Voice Assistant That Makes Phone Calls',
-    description: 'AI voice assistant that makes real phone calls on your behalf. Perfect for people with phone anxiety, busy professionals, and anyone who hates making calls.',
+    description: 'Perfect for people with phone anxiety, busy professionals, and anyone who hates making calls.',
     url: 'https://www.agentalex.ai',
     siteName: 'Agent Alex',
     type: 'website',
@@ -18,7 +18,7 @@ export const metadata: Metadata = {
   twitter: {
     card: 'summary_large_image',
     title: 'Agent Alex - AI Voice Assistant That Makes Phone Calls',
-    description: 'AI voice assistant that makes real phone calls on your behalf. Talk to Alex and let it handle your calls.',
+    description: 'Perfect for people with phone anxiety, busy professionals, and anyone who hates making calls.',
     images: ['https://www.agentalex.ai/og-image.jpg'],
   },
 };
