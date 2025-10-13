@@ -42,7 +42,7 @@ OPENAI_API_KEY=sk-your-openai-key
 BRIDGE_SECRET=your-strong-secret-here
 
 # Integration
-NEXT_APP_URL=https://your-app.vercel.app
+NEXT_APP_URL=https://www.agentalex.ai
 
 # Development (optional)
 DEBUG=true

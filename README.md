@@ -1,6 +1,8 @@
-# Web Agent
+# Agent Alex
 
-AI-powered voice agent that makes phone calls and searches the web using OpenAI's Agents SDK and Realtime API.
+AI voice assistant that makes real phone calls on your behalf. Talk to Alex, tell it who to call and what to say, and it handles the entire conversation for you.
+
+Live at: https://www.agentalex.ai/
 
 ## Features
 
@@ -78,7 +80,7 @@ The app is deployed automatically:
 - Vercel automatically builds and deploys the Next.js app
 - Railway automatically deploys the bridge service
 
-Your app is available at https://web-agent-one.vercel.app/. Click "Connect" to start talking.
+Your app is available at https://www.agentalex.ai/. Click "Connect" to start talking.
 
 ## Usage
 
@@ -107,13 +109,13 @@ All development happens through GitHub commits and automated deployments:
 1. **Make changes locally** - Edit files in your code editor
 2. **Commit to GitHub** - Push changes to main branch
 3. **Automatic deployment** - Vercel and Railway deploy within minutes
-4. **Test in production** - Access the live app at https://web-agent-one.vercel.app/
+4. **Test in production** - Access the live app at https://www.agentalex.ai/
 
 No local development servers or build commands needed.
 
 ## Deployment
 
-- Main App: Deployed on Vercel at https://web-agent-one.vercel.app/
+- Main App: Deployed on Vercel at https://www.agentalex.ai/
 - Twilio Bridge: Deployed on Railway (WebSocket support required)
 - Database: Supabase for authentication and usage tracking
 
