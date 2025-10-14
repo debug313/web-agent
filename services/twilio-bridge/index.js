@@ -14,12 +14,15 @@ const {
   TWILIO_AUTH_TOKEN,
   PHONE_NUMBER_FROM,
   DOMAIN: rawDomain,
-  OPENAI_API_KEY,
+  OPENAI_API_KEY: rawOpenAiKey,
   BRIDGE_SECRET,
   NEXT_APP_URL,
   PORT = 6060,
   DEBUG = 'false'
 } = process.env;
+
+// Trim API key to prevent invalid characters in headers
+const OPENAI_API_KEY = rawOpenAiKey?.trim();
 
 // Convert DEBUG to boolean
 const DEBUG_MODE = DEBUG === 'true';
@@ -50,7 +53,7 @@ fastify.register(fastifyWs);
 const callContexts = new Map();
 
 // Import context builder
-import { buildDynamicInstructions, buildInitialGreeting } from './contextBuilder.js';
+import { buildDynamicInstructions } from './contextBuilder.js';
 
 // Root route for health check
 fastify.get('/', async (request, reply) => {
@@ -485,10 +488,8 @@ fastify.register(async (fastify) => {
 
         ws.send(JSON.stringify(sessionUpdate));
 
-        // Get initial greeting for the AI
-        const greeting = buildInitialGreeting(context);
-
-        // Have the AI speak first
+        // Have the AI speak first by triggering a response
+        // The session instructions already cover how to greet and open
         const initialMessage = {
           type: 'conversation.item.create',
           item: {
@@ -497,7 +498,7 @@ fastify.register(async (fastify) => {
             content: [
               {
                 type: 'input_text',
-                text: `Please greet the person who answered and say: "${greeting}"`
+                text: 'Begin the call now.'
               }
             ]
           }

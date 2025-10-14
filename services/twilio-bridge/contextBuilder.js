@@ -239,31 +239,9 @@ You're calling exactly as the user instructed. Follow their specific guidance fo
  * Used with conversation.item.create after session setup
  */
 export function buildInitialGreeting(context) {
-  // OLD SCRIPTED GREETING - Commented out to allow natural greetings based on objective
-  /*
-  let greeting = '';
-
-  if (context.contactName) {
-    greeting = `Hello! I'm an AI assistant calling ${context.contactName}. `;
-  } else {
-    greeting = `Hello! I'm an AI assistant making this call. `;
-  }
-
-  // Add disclosure and purpose with caller name if available
-  if (context.callerName) {
-    greeting += `I'm calling on behalf of ${context.callerName}. `;
-  } else {
-    greeting += `I'm calling on behalf of someone who needs to gather some information. `;
-  }
-
-  // Check if it's a good time
-  greeting += `Is this a good time for a brief conversation?`;
-
-  return greeting;
-  */
-
-  // Let AI greet naturally based on the objective
-  return "Please greet them appropriately and begin the call based on your objective.";
+  // Return empty to trigger AI to follow the instructions naturally
+  // The instructions already cover greeting and opening (lines 84-116)
+  return "";
 }
 
 /**
