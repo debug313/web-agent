@@ -10,35 +10,35 @@ export function AtmosphericBackground() {
     {
       top: '15%',
       delay: '0s',
-      duration: '18s',
+      duration: '27s',
       width: '60%',
       color: 'rgba(139, 92, 246, 0.25)', // Purple - balanced visibility
     },
     {
       top: '35%',
       delay: '2s',
-      duration: '22s',
+      duration: '33s',
       width: '50%',
       color: 'rgba(99, 102, 241, 0.20)', // Indigo - balanced visibility
     },
     {
       top: '55%',
       delay: '4s',
-      duration: '27s',
+      duration: '40s',
       width: '70%',
       color: 'rgba(168, 85, 247, 0.23)', // Violet - balanced visibility
     },
     {
       top: '75%',
       delay: '1s',
-      duration: '21s',
+      duration: '32s',
       width: '55%',
       color: 'rgba(59, 130, 246, 0.18)', // Blue - balanced visibility
     },
     {
       top: '25%',
       delay: '6s',
-      duration: '30s',
+      duration: '45s',
       width: '65%',
       color: 'rgba(236, 72, 153, 0.20)', // Pink - balanced visibility
     },
