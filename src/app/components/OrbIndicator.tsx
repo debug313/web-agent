@@ -1,3 +1,7 @@
+// LEGACY: UNUSED - Replaced by ParticleWaveOrb in commit 19de805 (Oct 2024)
+// This component is no longer imported or used in the application
+// Kept for reference only - can be safely deleted
+/*
 'use client';
 import { useEffect, useState } from 'react';
 import { TransportEvent } from '@openai/agents/realtime';
@@ -16,6 +20,7 @@ interface OrbIndicatorProps {
  * - listening: Pulsing animation when user speaks
  * - speaking: Swirling gradient when AI responds
  */
+/*
 export function OrbIndicator({ events, inline = false }: OrbIndicatorProps) {
   const [orbState, setOrbState] = useState<OrbState>('idle');
 
@@ -93,3 +98,4 @@ export function OrbIndicator({ events, inline = false }: OrbIndicatorProps) {
     </div>
   );
 }
+*/
