@@ -430,7 +430,7 @@ export function UsageLimitModal({ isOpen, onClose, remainingSeconds, remainingTo
             </h2>
 
             <p className="text-[#a0a0a0] mb-6">
-              Enter your email to get started with 3000 free tokens.
+              Enter your email to get started with your free account.
             </p>
 
             {/* LEGACY 2025-10-18: Multi-device tip no longer relevant */}
