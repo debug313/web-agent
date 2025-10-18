@@ -505,7 +505,7 @@ fastify.register(async (fastify) => {
             content: [
               {
                 type: 'input_text',
-                text: 'Begin the call now.'
+                text: '[Phone connects - they answered]'
               }
             ]
           }

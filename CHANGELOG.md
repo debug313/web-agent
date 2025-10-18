@@ -1,0 +1,73 @@
+# Changelog
+
+All notable changes to this project will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## Instructions for Maintaining This Changelog
+
+### Guiding Principles
+- Changelogs are for humans, not machines
+- There should be an entry for every single version
+- The same types of changes should be grouped
+- Versions and sections should be linkable
+- The latest version comes first and is listed at the top of the file
+- The release date of each version is displayed
+
+### Types of Changes
+- **Added** for new features
+- **Changed** for changes in existing functionality
+- **Deprecated** for soon-to-be removed features
+- **Removed** for now removed features
+- **Fixed** for any bug fixes
+- **Security** in case of vulnerabilities
+
+### What to Include
+- User-facing changes (new features, breaking changes, bug fixes)
+- Important internal changes that affect contributors
+- Migration guides for breaking changes
+- Links to relevant issues/PRs when applicable
+
+### What NOT to Include
+- Dependency updates (unless they fix bugs or add features)
+- Typo fixes in documentation
+- Internal refactoring that doesn't change behavior
+- Changes to CI/CD configuration
+- Code formatting changes
+
+### VERY IMPORTANT: NEVER UPDATE PREVIOUS CHANGELOG ENTRIES
+- **NEVER, EVER MODIFY OR UPDATE EXISTING CHANGELOG ENTRIES**
+- **ALWAYS CREATE A NEW SECTION FOR NEW CHANGES** - even if modifying something previously documented
+- **CHANGELOG IS A CHRONOLOGICAL HISTORY** - it records what happened when, not current state
+- If you added a feature on Day 1, then modified it on Day 2, you document BOTH separately:
+  - Day 1: "Added feature X"
+  - Day 2: "Changed feature X to do Y"
+- If something was added then removed, document both actions in their respective date sections
+- **Document the reason** for removals or changes in the new entry
+
+### Formatting Guidelines
+- Keep entries **concise and user-focused** (see Keep a Changelog examples)
+- Avoid technical debugging details (HTTP codes, stack traces, implementation specifics)
+- Focus on **what changed** for users/contributors, not **why it broke**
+- Use simple, descriptive language without excessive formatting or nested lists
+
+### IMPORTANT: Never Assume a Change is a Fix
+- **DO NOT STATE SOMETHING IS FIXED** until it has been tested and verified
+- Simply list changes in a matter-of-fact way (e.g., "Changed X to Y" not "Fixed X")
+- Only move changes to "Fixed" section after successful testing confirms the fix
+
+---
+
+## [Unreleased] - 2025-10-18
+
+### Changed
+- Restructured outbound call greeting behavior in Twilio bridge to prevent AI from acknowledging instructions or objectives when call connects
+- Updated AI greeting patterns to adapt based on call context (business, person, on-behalf calls, or no contact name available)
+- Changed initial call trigger message from "Begin the call now." to "[Phone connects - they answered]" to simulate event rather than instruction
+- Moved call objective from prominent position to background context section in session instructions
+- Added context-aware AI disclosure logic that differentiates between professional/business calls and casual/creative calls
+
+## Previous Changes
+
+No changelog was maintained prior to 2025-10-18. See git commit history for earlier changes.
