@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { callRegistry } from '@/lib/calls';
 import { CallContext } from '@/lib/calls/types';
 import { z } from 'zod';
-import { createServerSupabaseClient } from '@/lib/supabase-server';
+import { supabase } from '@/lib/supabase';
 
 // Ensure Node.js runtime for Vercel deployment
 export const runtime = 'nodejs';
@@ -76,9 +76,14 @@ export async function POST(req: NextRequest) {
     }
 
     // 2. Get authenticated user (for recording whitelist)
-    const supabase = createServerSupabaseClient();
-    const { data: { user } } = await supabase.auth.getUser();
-    const userEmail = user?.email || null;
+    const authHeader = req.headers.get('authorization');
+    let userEmail: string | null = null;
+
+    if (authHeader && authHeader.startsWith('Bearer ')) {
+      const token = authHeader.replace('Bearer ', '');
+      const { data: { user } } = await supabase.auth.getUser(token);
+      userEmail = user?.email || null;
+    }
 
     // 3. Parse and validate input
     const body = await req.json();

@@ -61,6 +61,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased] - 2025-10-18
 
+### Added
+- Authentication to phone call API to enable call recording for whitelisted users
+- User email tracking in phone call context for recording feature
+
 ### Changed
 - Restructured outbound call greeting behavior in Twilio bridge to prevent AI from acknowledging instructions or objectives when call connects
 - Updated AI greeting patterns to adapt based on call context (business, person, on-behalf calls, or no contact name available)

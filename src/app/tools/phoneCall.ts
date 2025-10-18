@@ -1,5 +1,6 @@
 import { RealtimeItem, tool, backgroundResult } from '@openai/agents/realtime';
 import { z } from 'zod';
+import { supabase } from '@/lib/supabase';
 
 /**
  * Phone call tools for the Realtime agent
@@ -168,11 +169,15 @@ export const makePhoneCall = tool({
         additionalNotes: params.additionalNotes
       };
 
+      // Get auth session for API request
+      const { data: { session } } = await supabase.auth.getSession();
+
       // Make the API call to start the phone call
       const response = await fetch('/api/calls/start', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
+          ...(session ? { 'Authorization': `Bearer ${session.access_token}` } : {})
         },
         body: JSON.stringify(payload)
       });
