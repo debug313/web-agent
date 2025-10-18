@@ -75,6 +75,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Token display now shows "Not signed in" for unauthenticated users instead of anonymous token count
 - New users start with 0 tokens upon signup instead of transferring from localStorage
 - UsageLimitModal messaging changed to prompt signin immediately rather than after trial limit
+- Agent instructions updated to speak English by default unless user explicitly requests another language
 
 ### Removed
 - localStorage-based token tracking for anonymous users (legacy code commented for future cleanup)
