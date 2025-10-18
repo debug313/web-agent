@@ -79,6 +79,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Removed
 - localStorage-based token tracking for anonymous users (legacy code commented for future cleanup)
 - Token transfer from anonymous session to authenticated account on signup
+- ANONYMOUS_TOKEN_LIMIT and EMAIL_BONUS_TOKENS environment variables (replaced with single FREE_TIER_TOKENS)
 
 ## Previous Changes
 

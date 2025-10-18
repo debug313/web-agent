@@ -5,15 +5,18 @@
 
 // Usage limits configuration
 export const USAGE_CONFIG = {
-  // Token limits (for token-based tracking) - MVP testing values
-  ANONYMOUS_TOKEN_LIMIT: Number(process.env.NEXT_PUBLIC_ANONYMOUS_TOKEN_LIMIT || 2000),  // Initial anonymous limit
-  EMAIL_BONUS_TOKENS: Number(process.env.NEXT_PUBLIC_EMAIL_BONUS_TOKENS || 1000),       // +1000 after email (3000 total)
-  BASIC_TIER_TOKENS: Number(process.env.NEXT_PUBLIC_BASIC_TOKENS || 4000), // Basic: 3000 free + 1000 bonus = 4000 total
-  PRO_TIER_TOKENS: Number(process.env.NEXT_PUBLIC_PRO_TOKENS || 4500),     // Pro: 3000 free + 1500 bonus = 4500 total
+  // LEGACY 2025-10-18: Replaced ANONYMOUS_TOKEN_LIMIT + EMAIL_BONUS_TOKENS with single FREE_TIER_TOKENS
+  // ANONYMOUS_TOKEN_LIMIT: Number(process.env.NEXT_PUBLIC_ANONYMOUS_TOKEN_LIMIT || 2000),
+  // EMAIL_BONUS_TOKENS: Number(process.env.NEXT_PUBLIC_EMAIL_BONUS_TOKENS || 1000),
 
-  // Get total free tier tokens
+  // Token limits (for token-based tracking)
+  FREE_TIER_TOKENS: Number(process.env.NEXT_PUBLIC_FREE_TIER_TOKENS || 3000),  // Free tier with email
+  BASIC_TIER_TOKENS: Number(process.env.NEXT_PUBLIC_BASIC_TOKENS || 4000),     // Basic subscription
+  PRO_TIER_TOKENS: Number(process.env.NEXT_PUBLIC_PRO_TOKENS || 4500),         // Pro subscription
+
+  // LEGACY 2025-10-18: Kept for backward compatibility - points to FREE_TIER_TOKENS
   get TOTAL_FREE_TOKENS() {
-    return this.ANONYMOUS_TOKEN_LIMIT + this.EMAIL_BONUS_TOKENS;
+    return this.FREE_TIER_TOKENS;
   }
 };
 
