@@ -78,13 +78,20 @@ export function useSubscription({ tokenUsage, onUserUsageUpdate }: UseSubscripti
               user_id: user.id,
               email: user.email || '',
               total_tokens_granted: USAGE_CONFIG.TOTAL_FREE_TOKENS, // Token limit for authenticated users
+              // LEGACY 2025-10-18: No anonymous token transfer - start fresh at 0
               // Transfer current token usage from anonymous session
-              text_input_tokens: tokenUsage.textInput,
-              text_input_cached_tokens: tokenUsage.textInputCached,
-              text_output_tokens: tokenUsage.textOutput,
-              audio_input_tokens: tokenUsage.audioInput,
-              audio_input_cached_tokens: tokenUsage.audioInputCached,
-              audio_output_tokens: tokenUsage.audioOutput,
+              // text_input_tokens: tokenUsage.textInput,
+              // text_input_cached_tokens: tokenUsage.textInputCached,
+              // text_output_tokens: tokenUsage.textOutput,
+              // audio_input_tokens: tokenUsage.audioInput,
+              // audio_input_cached_tokens: tokenUsage.audioInputCached,
+              // audio_output_tokens: tokenUsage.audioOutput,
+              text_input_tokens: 0,
+              text_input_cached_tokens: 0,
+              text_output_tokens: 0,
+              audio_input_tokens: 0,
+              audio_input_cached_tokens: 0,
+              audio_output_tokens: 0,
             }, {
               onConflict: 'user_id'
             })
@@ -95,8 +102,9 @@ export function useSubscription({ tokenUsage, onUserUsageUpdate }: UseSubscripti
             console.log('[AUTH DEBUG] Usage record created successfully');
             const typedUsage = newUsage as UserUsage;
             setUserUsage(typedUsage);
+            // LEGACY 2025-10-18: No localStorage to clear - anonymous users no longer supported
             // Clear token usage from localStorage after successful transfer to database
-            localStorage.removeItem('token_usage');
+            // localStorage.removeItem('token_usage');
 
             if (onUserUsageUpdate) {
               onUserUsageUpdate(typedUsage);

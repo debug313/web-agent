@@ -71,6 +71,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Changed initial call trigger message from "Begin the call now." to "[Phone connects - they answered]" to simulate event rather than instruction
 - Moved call objective from prominent position to background context section in session instructions
 - Added context-aware AI disclosure logic that differentiates between professional/business calls and casual/creative calls
+- Require email authentication before connecting to voice agent (anonymous users no longer supported)
+- Token display now shows "Not signed in" for unauthenticated users instead of anonymous token count
+- New users start with 0 tokens upon signup instead of transferring from localStorage
+- UsageLimitModal messaging changed to prompt signin immediately rather than after trial limit
+
+### Removed
+- localStorage-based token tracking for anonymous users (legacy code commented for future cleanup)
+- Token transfer from anonymous session to authenticated account on signup
 
 ## Previous Changes
 

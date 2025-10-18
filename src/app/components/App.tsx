@@ -49,7 +49,7 @@ export function App({
   showDebugButton = false,
   onTitleClick,
   onCameraClick,
-  tokenDisplay = 'Anonymous: 0/2000',
+  tokenDisplay = 'Not signed in',  // Changed from 'Anonymous: 0/2000' - no anonymous users
 }: AppProps) {
   const [mounted, setMounted] = useState(false);
   const [showDebugLocal, setShowDebugLocal] = useState(false);

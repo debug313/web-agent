@@ -56,12 +56,19 @@ export async function POST(req: NextRequest) {
       });
     }
 
+    // LEGACY 2025-10-18: Anonymous users no longer supported
     // For anonymous users, just acknowledge receipt
     // The frontend already saves to localStorage
-    return NextResponse.json({
-      success: true,
-      message: 'Token usage acknowledged (anonymous user)'
-    });
+    // return NextResponse.json({
+    //   success: true,
+    //   message: 'Token usage acknowledged (anonymous user)'
+    // });
+
+    // Require authentication to save token usage
+    return NextResponse.json(
+      { error: 'Authentication required to save token usage' },
+      { status: 401 }
+    );
 
   } catch (error) {
     console.error('Error processing usage update:', error);

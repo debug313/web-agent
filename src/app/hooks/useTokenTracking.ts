@@ -34,20 +34,21 @@ export function useTokenTracking({ user, userUsage, userRef }: UseTokenTrackingP
     total: 0
   });
 
+  // LEGACY 2025-10-18: Anonymous users no longer supported - localStorage loading disabled
   // Load token usage from localStorage for anonymous users
-  useEffect(() => {
-    if (!user) {
-      const storedTokens = localStorage.getItem('token_usage');
-      if (storedTokens) {
-        try {
-          const parsed = JSON.parse(storedTokens);
-          setTokenUsage(parsed);
-        } catch (e) {
-          console.error('Failed to parse stored token usage:', e);
-        }
-      }
-    }
-  }, [user]);
+  // useEffect(() => {
+  //   if (!user) {
+  //     const storedTokens = localStorage.getItem('token_usage');
+  //     if (storedTokens) {
+  //       try {
+  //         const parsed = JSON.parse(storedTokens);
+  //         setTokenUsage(parsed);
+  //       } catch (e) {
+  //         console.error('Failed to parse stored token usage:', e);
+  //       }
+  //     }
+  //   }
+  // }, [user]);
 
   // Load token usage from database for authenticated users
   useEffect(() => {
@@ -66,12 +67,13 @@ export function useTokenTracking({ user, userUsage, userRef }: UseTokenTrackingP
     }
   }, [user, userUsage]);
 
+  // LEGACY 2025-10-18: Anonymous users no longer supported - localStorage saving disabled
   // Save token usage to localStorage for anonymous users
-  useEffect(() => {
-    if (!user && tokenUsage.total > 0) {
-      localStorage.setItem('token_usage', JSON.stringify(tokenUsage));
-    }
-  }, [tokenUsage, user]);
+  // useEffect(() => {
+  //   if (!user && tokenUsage.total > 0) {
+  //     localStorage.setItem('token_usage', JSON.stringify(tokenUsage));
+  //   }
+  // }, [tokenUsage, user]);
 
   // Helper function to save token usage to backend
   const saveTokenUsage = async (usage: TokenUsage) => {
@@ -96,9 +98,16 @@ export function useTokenTracking({ user, userUsage, userRef }: UseTokenTrackingP
     // Use userRef.current to get the current user value (fixes stale closure bug)
     const currentUser = userRef?.current;
 
+    // LEGACY 2025-10-18: Anonymous users no longer supported
+    // if (!currentUser) {
+    //   console.log('Anonymous user - storing in localStorage only');
+    //   localStorage.setItem('token_usage', JSON.stringify(usage));
+    //   console.log('========================================');
+    //   return;
+    // }
+
     if (!currentUser) {
-      console.log('Anonymous user - storing in localStorage only');
-      localStorage.setItem('token_usage', JSON.stringify(usage));
+      console.log('No authenticated user - cannot save tokens');
       console.log('========================================');
       return;
     }
@@ -149,17 +158,19 @@ export function useTokenTracking({ user, userUsage, userRef }: UseTokenTrackingP
   // Check token limit and return status
   const checkTokenLimit = () => {
     let currentTokens = 0;
-    let tokenLimit = USAGE_CONFIG.ANONYMOUS_TOKEN_LIMIT;
+    let tokenLimit = USAGE_CONFIG.TOTAL_FREE_TOKENS; // Default for email users (3000)
 
     if (user && userUsage) {
       // Authenticated user - use token data from database
       currentTokens = tokenUsage.total;
       tokenLimit = userUsage.total_tokens_granted;
-    } else {
-      // Anonymous user - use current session token usage
-      currentTokens = tokenUsage.total;
-      tokenLimit = USAGE_CONFIG.ANONYMOUS_TOKEN_LIMIT;
     }
+    // LEGACY 2025-10-18: Anonymous users no longer supported
+    // else {
+    //   // Anonymous user - use current session token usage
+    //   currentTokens = tokenUsage.total;
+    //   tokenLimit = USAGE_CONFIG.ANONYMOUS_TOKEN_LIMIT;
+    // }
 
     return {
       currentTokens,

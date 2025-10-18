@@ -426,25 +426,27 @@ export function UsageLimitModal({ isOpen, onClose, remainingSeconds, remainingTo
           // Email Input State (first-time free trial)
           <>
             <h2 className="text-xl font-semibold text-[#ececec] mb-4">
-              Free Trial Limit Reached
+              Sign in to use Agent Alex
             </h2>
 
             <p className="text-[#a0a0a0] mb-6">
-              Enter your email to continue using the voice agent.
+              Enter your email to get started with 3000 free tokens.
             </p>
 
+            {/* LEGACY 2025-10-18: Multi-device tip no longer relevant */}
             {/* Show hint for multi-device usage */}
-            <div className="p-3 bg-blue-900/20 border border-blue-900/30 rounded-lg mb-4">
+            {/* <div className="p-3 bg-blue-900/20 border border-blue-900/30 rounded-lg mb-4">
               <p className="text-xs text-blue-400">
                 <strong>Tip:</strong> Sign in on each device where you want to use the app
               </p>
-            </div>
+            </div> */}
 
-            {remainingTokens !== undefined && remainingTokens <= 0 && (
+            {/* LEGACY 2025-10-18: No anonymous limit to reach */}
+            {/* {remainingTokens !== undefined && remainingTokens <= 0 && (
               <p className="text-sm text-[#a0a0a0] mb-4">
                 You&apos;ve reached the free trial limit
               </p>
-            )}
+            )} */}
 
             <div className="space-y-3">
               {/* Email Input Field */}

@@ -275,20 +275,21 @@ function HomeContent() {
   const lastTitleClickTime = useRef(0);
 
   // Initialize subscription hook first to get user state
+  // LEGACY 2025-10-18: Anonymous users no longer supported - localStorage loading disabled
   // Load anonymous token usage from localStorage before hooks (for transfer on signup)
-  const getInitialTokenUsage = () => {
-    if (typeof window === 'undefined') return { textInput: 0, textInputCached: 0, textOutput: 0, audioInput: 0, audioInputCached: 0, audioOutput: 0, total: 0 };
-
-    const storedTokens = localStorage.getItem('token_usage');
-    if (storedTokens) {
-      try {
-        return JSON.parse(storedTokens);
-      } catch (e) {
-        console.error('Failed to parse stored token usage:', e);
-      }
-    }
-    return { textInput: 0, textInputCached: 0, textOutput: 0, audioInput: 0, audioInputCached: 0, audioOutput: 0, total: 0 };
-  };
+  // const getInitialTokenUsage = () => {
+  //   if (typeof window === 'undefined') return { textInput: 0, textInputCached: 0, textOutput: 0, audioInput: 0, audioInputCached: 0, audioOutput: 0, total: 0 };
+  //
+  //   const storedTokens = localStorage.getItem('token_usage');
+  //   if (storedTokens) {
+  //     try {
+  //       return JSON.parse(storedTokens);
+  //     } catch (e) {
+  //       console.error('Failed to parse stored token usage:', e);
+  //     }
+  //   }
+  //   return { textInput: 0, textInputCached: 0, textOutput: 0, audioInput: 0, audioInputCached: 0, audioOutput: 0, total: 0 };
+  // };
 
   const {
     user,
@@ -297,7 +298,7 @@ function HomeContent() {
     userRef,
     userUsageRef,
   } = useSubscription({
-    tokenUsage: getInitialTokenUsage(), // Real values from localStorage
+    tokenUsage: { textInput: 0, textInputCached: 0, textOutput: 0, audioInput: 0, audioInputCached: 0, audioOutput: 0, total: 0 }, // Start fresh - no localStorage
     onUserUsageUpdate: () => {}, // Will be updated below
   });
 
@@ -346,6 +347,16 @@ function HomeContent() {
       await originalConnect();
       logClientEvent({ type: 'disconnected' });
     } else {
+      // AUTH GATE 2025-10-18: Require email before connecting
+      if (!user) {
+        setShowLimitModal(true);  // Show "Sign in to use Agent Alex" modal
+        logClientEvent({
+          type: 'connection_blocked_auth_required',
+          message: 'User must authenticate before connecting'
+        });
+        return;  // Block connection
+      }
+
       // Check token limits before connecting
       const { isAtLimit } = checkTokenLimit();
 
@@ -358,7 +369,7 @@ function HomeContent() {
           tokenLimit: user && userUsage
             ? userUsage.total_tokens_granted
             // LEGACY 10-4-25: ? getUserTokenLimit(userUsage.stripe_price_id)
-            : USAGE_CONFIG.ANONYMOUS_TOKEN_LIMIT,
+            : USAGE_CONFIG.TOTAL_FREE_TOKENS,  // Changed from ANONYMOUS_TOKEN_LIMIT
           isAuthenticated: !!user
         });
         return;
@@ -431,9 +442,9 @@ function HomeContent() {
 
   // Format token display string
   const tokenDisplayString = user ? (
-    `${user.email?.split('@')[0]}: ${tokenUsage.total}/${user && userUsage ? userUsage.total_tokens_granted : USAGE_CONFIG.ANONYMOUS_TOKEN_LIMIT}`
+    `${user.email?.split('@')[0]}: ${tokenUsage.total}/${user && userUsage ? userUsage.total_tokens_granted : USAGE_CONFIG.TOTAL_FREE_TOKENS}`
   ) : (
-    `Anonymous: ${tokenUsage.total}/${USAGE_CONFIG.ANONYMOUS_TOKEN_LIMIT}`
+    `Not signed in`  // No anonymous users - must sign in
   );
 
   return (
@@ -486,7 +497,7 @@ function HomeContent() {
             // 10-4-25: Use database total_tokens_granted for modal remaining tokens display
             ? userUsage.total_tokens_granted - tokenUsage.total
             // LEGACY 10-4-25: ? getUserTokenLimit(userUsage.stripe_price_id) - tokenUsage.total
-            : USAGE_CONFIG.ANONYMOUS_TOKEN_LIMIT - tokenUsage.total
+            : USAGE_CONFIG.TOTAL_FREE_TOKENS - tokenUsage.total  // Changed from ANONYMOUS_TOKEN_LIMIT
         }
         user={user}
         userUsage={userUsage}
@@ -498,7 +509,7 @@ function HomeContent() {
           isOpen={showDevPanel}
           onClose={() => setShowDevPanel(false)}
           currentTokens={tokenUsage.total}
-          tokenLimit={user && userUsage ? userUsage.total_tokens_granted : USAGE_CONFIG.ANONYMOUS_TOKEN_LIMIT}
+          tokenLimit={user && userUsage ? userUsage.total_tokens_granted : USAGE_CONFIG.TOTAL_FREE_TOKENS}  // Changed from ANONYMOUS_TOKEN_LIMIT
           onAddTokens={handleAddTokens}
           onReset={handleResetTokens}
         />

@@ -216,7 +216,7 @@ export function useRealtimeSession({
 
         // Check token limits and disconnect if exceeded
         // Use refs to get current auth state
-        let tokenLimit = USAGE_CONFIG.ANONYMOUS_TOKEN_LIMIT;  // Default for anonymous users
+        let tokenLimit = USAGE_CONFIG.TOTAL_FREE_TOKENS;  // Default for email users (3000)
         if (userRef?.current && userUsageRef?.current) {
           // 10-4-25: Use database total_tokens_granted as single source of truth
           // This ensures consistent limits across all environments (preview/production)
@@ -226,6 +226,8 @@ export function useRealtimeSession({
           // LEGACY 10-4-25: Previously calculated from env vars, caused environment mismatch
           // tokenLimit = getUserTokenLimit(userUsageRef.current.stripe_price_id);
         }
+        // LEGACY 2025-10-18: Anonymous users no longer supported
+        // let tokenLimit = USAGE_CONFIG.ANONYMOUS_TOKEN_LIMIT;  // Default for anonymous users
 
         if (updated.total >= tokenLimit) {
           // Disconnect and show modal
