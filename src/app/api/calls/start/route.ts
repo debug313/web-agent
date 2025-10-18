@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { callRegistry } from '@/lib/calls';
 import { CallContext } from '@/lib/calls/types';
 import { z } from 'zod';
+import { createServerSupabaseClient } from '@/lib/supabase-server';
 
 // Ensure Node.js runtime for Vercel deployment
 export const runtime = 'nodejs';
@@ -74,7 +75,12 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // 2. Parse and validate input
+    // 2. Get authenticated user (for recording whitelist)
+    const supabase = createServerSupabaseClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    const userEmail = user?.email || null;
+
+    // 3. Parse and validate input
     const body = await req.json();
     const parsed = schema.safeParse(body);
 
@@ -85,7 +91,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // 2a. OPTIONAL: Check authorization (commented for development)
+    // 3a. OPTIONAL: Check authorization (commented for development)
     /*
     const isAllowed = await isNumberAllowed(parsed.data.phoneNumber);
     if (!isAllowed) {
@@ -96,10 +102,10 @@ export async function POST(req: NextRequest) {
     }
     */
 
-    // 3. Create call record
-    const callId = await callRegistry.create(parsed.data);
+    // 4. Create call record with user email
+    const callId = await callRegistry.create({ ...parsed.data, userEmail });
 
-    // 4. Send to bridge WITH AUTH
+    // 5. Send to bridge WITH AUTH
     const BRIDGE_URL = process.env.TWILIO_BRIDGE_URL;
     const BRIDGE_SECRET = process.env.BRIDGE_SECRET;
 
@@ -136,7 +142,7 @@ export async function POST(req: NextRequest) {
       body: JSON.stringify({
         callId,
         to: parsed.data.phoneNumber,
-        context: parsed.data
+        context: { ...parsed.data, userEmail }  // Include user email for recording whitelist
       })
     });
 
@@ -155,16 +161,16 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // 5. Read the bridge response to get the Twilio SID
+    // 6. Read the bridge response to get the Twilio SID
     const bridgeResponse = await response.json();
 
-    // 6. Update status to calling WITH the Twilio SID
+    // 7. Update status to calling WITH the Twilio SID
     await callRegistry.update(callId, {
       status: 'calling',
       sid: bridgeResponse.sid  // Store Twilio's call identifier
     });
 
-    // 7. Return call ID and SID to client
+    // 8. Return call ID and SID to client
     return NextResponse.json({
       callId,
       sid: bridgeResponse.sid,  // Include SID in response for client tracking

@@ -19,6 +19,9 @@ export interface CallContext {
   // Caller identity
   callerName?: string | null;           // Name of person on whose behalf we're calling
   additionalNotes?: string | null;      // Extra context (e.g., "Party of 4, Saturday 7pm")
+
+  // User identity (for recording whitelist)
+  userEmail?: string | null;            // Email of authenticated user making the call
 }
 
 export interface CallRecord {

@@ -74,7 +74,16 @@
       "Bash(git pull:*)",
       "WebFetch(domain:support.stripe.com)",
       "Bash(STRIPE_SECRET_KEY=\"sk_live_REDACTED\" node scripts/check-webhook-status.js)",
-      "Bash(. .env.local)"
+      "Bash(. .env.local)",
+      "WebFetch(domain:www.twilio.com)",
+      "WebFetch(domain:stackoverflow.com)",
+      "WebFetch(domain:community.openai.com)",
+      "WebFetch(domain:telnyx.com)",
+      "WebFetch(domain:syllable.ai)",
+      "WebFetch(domain:docs.vapi.ai)",
+      "WebFetch(domain:developers.telnyx.com)",
+      "WebFetch(domain:docs.bland.ai)",
+      "mcp__supabase__list_extensions"
     ]
   },
   "enabledMcpjsonServers": [

@@ -89,6 +89,12 @@ fastify.post('/start-call', async (request, reply) => {
     // Store context for this call
     callContexts.set(callId, context);
 
+    // Check if this user should have calls recorded (for demo purposes)
+    const shouldRecord = context.userEmail === 'chancewoodle@gmail.com';
+    if (shouldRecord) {
+      console.log(`Recording enabled for user: ${context.userEmail}`);
+    }
+
     // Create TwiML for the call
     const twiml = `<?xml version="1.0" encoding="UTF-8"?>
 <Response>
@@ -103,7 +109,8 @@ fastify.post('/start-call', async (request, reply) => {
     const call = await twilioClient.calls.create({
       from: PHONE_NUMBER_FROM,
       to: to,
-      twiml: twiml
+      twiml: twiml,
+      record: shouldRecord  // Enable recording for whitelisted users only
     });
 
     console.log(`Call initiated: ${call.sid} for callId: ${callId}`);
