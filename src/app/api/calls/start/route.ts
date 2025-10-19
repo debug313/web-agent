@@ -61,7 +61,8 @@ const schema = z.object({
   contactName: z.string().max(100).trim().nullable().optional(),
   webSearchResults: z.any().optional(),  // Consider adding .max() for safety
   callerName: z.string().max(100).trim().nullable().optional(),
-  additionalNotes: z.string().max(500).trim().nullable().optional()
+  additionalNotes: z.string().max(500).trim().nullable().optional(),
+  chatSessionId: z.string().uuid().optional()  // Link to chat session
 });
 
 export async function POST(req: NextRequest) {
@@ -107,8 +108,12 @@ export async function POST(req: NextRequest) {
     }
     */
 
-    // 4. Create call record with user email
-    const callId = await callRegistry.create({ ...parsed.data, userEmail });
+    // 4. Create call record with user email and chat session link
+    const callId = await callRegistry.create({
+      ...parsed.data,
+      userEmail,
+      chatSessionId: parsed.data.chatSessionId
+    });
 
     // 5. Send to bridge WITH AUTH
     const BRIDGE_URL = process.env.TWILIO_BRIDGE_URL;
@@ -147,7 +152,11 @@ export async function POST(req: NextRequest) {
       body: JSON.stringify({
         callId,
         to: parsed.data.phoneNumber,
-        context: { ...parsed.data, userEmail }  // Include user email for recording whitelist
+        context: {
+          ...parsed.data,
+          userEmail,
+          chatSessionId: parsed.data.chatSessionId
+        }
       })
     });
 

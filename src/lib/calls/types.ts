@@ -22,6 +22,9 @@ export interface CallContext {
 
   // User identity (for recording whitelist)
   userEmail?: string | null;            // Email of authenticated user making the call
+
+  // Link to chat session
+  chatSessionId?: string;                // UUID of the chat session this call originated from
 }
 
 export interface CallRecord {

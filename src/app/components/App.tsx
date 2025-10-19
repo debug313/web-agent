@@ -29,6 +29,8 @@ export type AppProps = {
   showDebugButton?: boolean;
   onTitleClick?: () => void;
   onCameraClick?: () => void;
+  onHistoryClick?: () => void;
+  onNewChat?: () => void;
   tokenDisplay?: string;
 };
 
@@ -49,10 +51,13 @@ export function App({
   showDebugButton = false,
   onTitleClick,
   onCameraClick,
+  onHistoryClick,
+  onNewChat,
   tokenDisplay = 'Not signed in',  // Changed from 'Anonymous: 0/2000' - no anonymous users
 }: AppProps) {
   const [mounted, setMounted] = useState(false);
   const [showDebugLocal, setShowDebugLocal] = useState(false);
+  const [showMenu, setShowMenu] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => setMounted(true), []);
@@ -81,7 +86,36 @@ export function App({
           >
             {title}
           </h1>
-          <div className="flex gap-2">
+          <div className="flex gap-2 relative">
+            {/* Menu button */}
+            <button
+              onClick={() => setShowMenu(!showMenu)}
+              className="p-2 rounded-lg bg-[#2f2f2f]/40 hover:bg-[#3a3a3a]/60 transition-colors"
+              aria-label="Menu"
+            >
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
+              </svg>
+            </button>
+
+            {/* Dropdown menu */}
+            {showMenu && (
+              <div className="absolute top-12 right-0 bg-[#2f2f2f] border border-[#404040] rounded-lg shadow-lg z-50 min-w-[160px]">
+                <button
+                  onClick={() => { onHistoryClick?.(); setShowMenu(false); }}
+                  className="block w-full px-4 py-3 text-left text-sm hover:bg-[#3a3a3a] transition-colors border-b border-[#404040]"
+                >
+                  Chat History
+                </button>
+                <button
+                  onClick={() => { onNewChat?.(); setShowMenu(false); }}
+                  className="block w-full px-4 py-3 text-left text-sm hover:bg-[#3a3a3a] transition-colors"
+                >
+                  New Chat
+                </button>
+              </div>
+            )}
+
             {showDebugButton && (
               <Button
                 onClick={() => setShowDebugLocal(!showDebugLocal)}
@@ -100,13 +134,6 @@ export function App({
                 {isMuted ? 'Unmute' : 'Mute'}
               </Button>
             )}
-            <Button
-              onClick={connect}
-              variant={isConnected ? 'stop' : 'primary'}
-              className="text-sm text-[#ececec]"
-            >
-              {isConnected ? 'Disconnect' : 'Connect'}
-            </Button>
           </div>
         </header>
 
@@ -272,6 +299,15 @@ export function App({
 
               {/* Action Buttons Row */}
               <div className="flex gap-3 items-center">
+                {/* Connect/Disconnect button - moved from header */}
+                <Button
+                  onClick={connect}
+                  variant={isConnected ? 'stop' : 'primary'}
+                  className="text-sm text-[#ececec]"
+                >
+                  {isConnected ? 'Disconnect' : 'Connect'}
+                </Button>
+
                 <button
                   onClick={onCameraClick}
                   disabled={!isConnected}

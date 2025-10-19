@@ -3,9 +3,12 @@
 import {
   RealtimeAgent,
   RealtimeOutputGuardrail,
+  RealtimeItem,
 } from '@openai/agents/realtime';
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import { App } from '@/app/components/App';
+import { supabase } from '@/lib/supabase';
 import { CameraCapture } from '@/app/components/CameraCapture';
 import { UsageLimitModal } from '@/app/components/UsageLimitModal';
 import { DevTokenPanel } from '@/app/components/DevTokenPanel';
@@ -268,12 +271,14 @@ const guardrails: RealtimeOutputGuardrail[] = [
 const guardrails: RealtimeOutputGuardrail[] = [];
 
 function HomeContent() {
+  const router = useRouter();
   const { logClientEvent } = useEvent();
   const [showLimitModal, setShowLimitModal] = useState(false);
   const [showDevPanel, setShowDevPanel] = useState(false);
   const [showDebug, setShowDebug] = useState(false);
   const [showDebugButton, setShowDebugButton] = useState(false);
   const [showCameraModal, setShowCameraModal] = useState(false);
+  const [currentChatSessionId, setCurrentChatSessionId] = useState<string | null>(null);
 
   // Title click detection (10 clicks in 3 seconds for debug button + dev panel)
   const titleClickCount = useRef(0);
@@ -341,12 +346,38 @@ function HomeContent() {
     // getUserTokenLimit,
   });
 
-  // Enhanced connect function with token limit checking
+  // Chat session management helpers
+  const createChatSession = async (userId: string): Promise<string> => {
+    const response = await fetch('/api/chat-sessions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ userId })
+    });
+    const { id } = await response.json();
+    return id;
+  };
+
+  const saveChatSession = async (sessionId: string | null, messages: RealtimeItem[]) => {
+    if (!sessionId || messages.length === 0) return;
+
+    await fetch('/api/chat-sessions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ sessionId, messages })
+    });
+  };
+
+  // Enhanced connect function with token limit checking and chat session management
   const connect = async () => {
     if (isConnected) {
-      // Disconnecting - save token usage for billing
+      // Disconnecting - save token usage and chat history
       if (tokenUsage.total > 0) {
         await saveTokenUsage(tokenUsage);
+      }
+
+      // Save chat session if there are messages
+      if (history && history.length > 0 && user) {
+        await saveChatSession(currentChatSessionId, history);
       }
 
       await originalConnect();
@@ -380,8 +411,12 @@ function HomeContent() {
         return;
       }
 
+      // Create new chat session
+      const sessionId = await createChatSession(user.id);
+      setCurrentChatSessionId(sessionId);
+
       await originalConnect();
-      logClientEvent({ type: 'connected' });
+      logClientEvent({ type: 'connected', chatSessionId: sessionId });
     }
   };
 
@@ -437,6 +472,37 @@ function HomeContent() {
     await saveTokenUsage(resetUsage);
   };
 
+  // Save chat history on tab close or refresh
+  useEffect(() => {
+    const handleBeforeUnload = () => {
+      if (history && history.length > 0 && user && currentChatSessionId) {
+        // Use sendBeacon for reliable save on page unload
+        const payload = JSON.stringify({
+          sessionId: currentChatSessionId,
+          messages: history
+        });
+        navigator.sendBeacon('/api/chat-sessions', payload);
+      }
+    };
+
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [history, user, currentChatSessionId]);
+
+  // Menu handlers
+  const handleHistoryClick = () => {
+    router.push('/history');
+  };
+
+  const handleNewChat = async () => {
+    // Disconnect current session if connected
+    if (isConnected) {
+      await connect(); // This will trigger disconnect logic
+    }
+    // Clear session ID to start fresh
+    setCurrentChatSessionId(null);
+  };
+
   if (isLoadingAuth) {
     return (
       <div className="flex items-center justify-center min-h-screen">
@@ -470,6 +536,8 @@ function HomeContent() {
         showDebugButton={showDebugButton}
         onTitleClick={handleTitleClick}
         onCameraClick={() => setShowCameraModal(true)}
+        onHistoryClick={handleHistoryClick}
+        onNewChat={handleNewChat}
         tokenDisplay={tokenDisplayString}
       />
 

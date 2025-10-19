@@ -59,7 +59,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-## [Unreleased] - 2025-10-18
+## [Unreleased] - 2025-10-19
+
+### Added
+- Chat session history storage in database for persistent conversation records
+- Database table chat_sessions with messages stored as JSONB
+- Chat history list page showing all past sessions with timestamps
+- Chat history detail page for viewing individual conversation messages
+- Menu button in header with dropdown for Chat History and New Chat options
+- Automatic chat session creation on connect and saving on disconnect
+- Tab close/refresh protection using navigator.sendBeacon to prevent data loss
+- Link between phone calls and chat sessions via chat_session_id foreign key
+- API routes for creating, listing, viewing, and deleting chat sessions
+- ChatSessionRegistry class following CallRegistry pattern for database operations
+
+### Changed
+- Moved Connect/Disconnect button from header to bottom input area for better UX
+- Chat sessions now persist across page refreshes and disconnects
+- Phone call records now linked to originating chat session for context tracking
+
+## [2025-10-18]
 
 ### Added
 - Authentication to phone call API to enable call recording for whitelisted users
