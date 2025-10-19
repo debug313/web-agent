@@ -12,6 +12,50 @@ npm run lint             # Next.js linting
 
 Deployment is automatic via GitHub push to main branch (Vercel + Railway).
 
+## Development Principles
+
+### Communication and Planning
+When proposing solutions:
+- Use **concise pseudo code** instead of full implementations in explanations
+- Iterate with the user until perfect alignment before coding
+- Ask follow-up questions to ensure your vision matches the user's vision
+- Confirm approach, architecture, and key decisions before implementation
+- Present trade-offs and alternatives when multiple solutions exist
+
+Example approach:
+1. Understand the requirement
+2. Present pseudo code or high-level approach
+3. Ask clarifying questions
+4. Confirm alignment
+5. Implement only after approval
+
+### Software Engineering Best Practices
+Follow these principles to maintain code quality:
+
+**Core Principles:**
+- **DRY (Don't Repeat Yourself)** - Extract duplicate logic into reusable functions
+- **YAGNI (You Aren't Gonna Need It)** - Only build what's needed now, not what might be needed
+- **KISS (Keep It Simple, Stupid)** - Prefer simple solutions over complex ones
+- **SOLID** - Single responsibility, Open/closed, Liskov substitution, Interface segregation, Dependency inversion
+- **Principle of Least Surprise** - Code should behave as users expect
+
+**Most Important: AVOID OVER-ENGINEERING**
+- Don't add abstraction layers unless they solve a current problem
+- Don't build frameworks when a function will do
+- Don't optimize prematurely
+- Don't add features "just in case"
+
+Example of over-engineering to avoid:
+```typescript
+// Bad: Over-engineered
+class TokenValidatorFactory {
+  createValidator(type: string): ITokenValidator { ... }
+}
+
+// Good: Simple and direct
+function validateToken(token: string): boolean { ... }
+```
+
 ## Architecture
 
 AI voice agent with WebRTC voice chat and phone calling capabilities:
