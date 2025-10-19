@@ -95,6 +95,23 @@ Only use `any` with documentation for:
 
 Always prefer: specific types > unknown > documented any
 
+### Handling Linting Warnings
+**NEVER suppress warnings with eslint-disable comments.**
+
+Warnings exist for a reason - they alert to potential issues without blocking builds.
+
+When encountering warnings:
+1. **Leave them visible** - Warnings are informational, not errors
+2. **Ask the user** - If a warning seems problematic, ask how they want to handle it
+3. **Fix properly** - If fixing, address the root cause (don't suppress)
+
+Only suppress linting rules when:
+- Explicitly documented as required for SDK interop (like `any` types above)
+- User explicitly requests suppression
+
+Bad: `// eslint-disable-next-line react-hooks/exhaustive-deps`
+Good: Leave warning visible or fix the dependency array properly
+
 ## Token-Based Usage System
 
 Limits defined in `src/lib/config.ts` USAGE_CONFIG object:

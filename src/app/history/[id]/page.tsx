@@ -59,17 +59,23 @@ export default function ChatSessionDetailPage() {
   }
 
   // Extract text from message content
-  const getMessageText = (message: any) => {
-    if (!message || !message.content) return '';
+  const getMessageText = (message: unknown) => {
+    if (!message || typeof message !== 'object') return '';
 
-    if (Array.isArray(message.content)) {
-      return message.content
-        .map((c: any) => {
-          if (c.type === 'input_text' || c.type === 'output_text') {
-            return c.text || '';
+    const msg = message as Record<string, unknown>;
+    if (!msg.content) return '';
+
+    if (Array.isArray(msg.content)) {
+      return msg.content
+        .map((c: unknown) => {
+          if (!c || typeof c !== 'object') return '';
+          const content = c as Record<string, unknown>;
+
+          if (content.type === 'input_text' || content.type === 'output_text') {
+            return typeof content.text === 'string' ? content.text : '';
           }
-          if (c.type === 'input_audio' || c.type === 'output_audio') {
-            return c.transcript || '';
+          if (content.type === 'input_audio' || content.type === 'output_audio') {
+            return typeof content.transcript === 'string' ? content.transcript : '';
           }
           return '';
         })
@@ -77,11 +83,15 @@ export default function ChatSessionDetailPage() {
         .join(' ');
     }
 
-    return String(message.content);
+    return String(msg.content);
   };
 
   const messages = Array.isArray(session.messages) ? session.messages : [];
-  const messageItems = messages.filter((msg: any) => msg.type === 'message');
+  const messageItems = messages.filter((msg: unknown) => {
+    if (!msg || typeof msg !== 'object') return false;
+    const message = msg as Record<string, unknown>;
+    return message.type === 'message';
+  });
 
   return (
     <div className="min-h-screen bg-black text-[#ececec] p-4">
@@ -107,13 +117,15 @@ export default function ChatSessionDetailPage() {
           </div>
         ) : (
           <div className="space-y-4">
-            {messageItems.map((message: any, index: number) => {
+            {messageItems.map((message: unknown, index: number) => {
               const text = getMessageText(message);
-              const isUser = message.role === 'user';
+              const msg = message as Record<string, unknown>;
+              const isUser = msg.role === 'user';
+              const messageId = typeof msg.id === 'string' ? msg.id : String(index);
 
               return (
                 <div
-                  key={message.id || index}
+                  key={messageId}
                   className={`p-4 rounded-lg ${
                     isUser
                       ? 'bg-[#8B5CF6]/20 border border-[#8B5CF6]/30'
