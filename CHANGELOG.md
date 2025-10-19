@@ -75,6 +75,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - Moved Connect/Disconnect button from header to bottom input area for better UX
+- Bottom input area now always visible with Connect button accessible when disconnected
+- Example prompts display as horizontal scrollable row above input area when disconnected
+- Main content area remains fixed when disconnected to prevent scrolling before connection
 - Chat sessions now persist across page refreshes and disconnects
 - Phone call records now linked to originating chat session for context tracking
 - Improved type safety in chat history pages by using unknown types with type guards instead of any

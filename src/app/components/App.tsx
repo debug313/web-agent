@@ -144,8 +144,8 @@ export function App({
           </div>
         )}
 
-        {/* Messages Area - Scrollable */}
-        <main className="flex-1 overflow-y-auto px-4 pb-6">
+        {/* Messages Area - Fixed when disconnected, scrollable when connected */}
+        <main className={`flex-1 px-4 pb-6 ${isConnected ? 'overflow-y-auto' : 'overflow-hidden'}`}>
           <div className="max-w-3xl mx-auto">
             {/* Spacer to prevent content from going under orb */}
             {isConnected && <div className="h-40" />}
@@ -201,27 +201,6 @@ export function App({
                       </div>
                     </div>
                   </div>
-
-                  {/* Example Usage Bubbles */}
-                  <div className="space-y-3">
-                    <div className="text-sm text-[#a0a0a0] mb-4">Try asking me to:</div>
-
-                    <div className="p-3 bg-[#2f2f2f]/20 backdrop-blur-sm border border-[#404040]/30 rounded-xl text-left hover:bg-[#2f2f2f]/40 hover:border-[#6366F1]/30 transition-all cursor-pointer">
-                      <div className="text-sm text-[#ececec]">&quot;Call my gym at [phone number] and cancel my membership&quot;</div>
-                    </div>
-
-                    <div className="p-3 bg-[#2f2f2f]/20 backdrop-blur-sm border border-[#404040]/30 rounded-xl text-left hover:bg-[#2f2f2f]/40 hover:border-[#6366F1]/30 transition-all cursor-pointer">
-                      <div className="text-sm text-[#ececec]">&quot;Call this auto shop at [phone number] and ask about oil change pricing&quot;</div>
-                    </div>
-
-                    <div className="p-3 bg-[#2f2f2f]/20 backdrop-blur-sm border border-[#404040]/30 rounded-xl text-left hover:bg-[#2f2f2f]/40 hover:border-[#6366F1]/30 transition-all cursor-pointer">
-                      <div className="text-sm text-[#ececec]">&quot;Look up [pizza/coffee/sushi] places near me&quot;</div>
-                    </div>
-
-                    <div className="p-3 bg-[#2f2f2f]/20 backdrop-blur-sm border border-[#404040]/30 rounded-xl text-left hover:bg-[#2f2f2f]/40 hover:border-[#6366F1]/30 transition-all cursor-pointer">
-                      <div className="text-sm text-[#ececec]">&quot;Prank call my friend at [phone number] and tell him he won a Tesla robot&quot;</div>
-                    </div>
-                  </div>
                 </div>
               </div>
             )}
@@ -268,68 +247,101 @@ export function App({
           )}
         </main>
 
-        {/* Input Area - Fixed at bottom */}
-        {isConnected && (
-          <div className="flex-shrink-0 border-t border-[#404040]/50 bg-black/30 backdrop-blur-md">
-            <div className="max-w-3xl mx-auto px-4 py-3">
-              {/* Text Input Row */}
-              <div className="flex gap-2 mb-3">
-                <input
-                  type="text"
-                  value={userText}
-                  onChange={(e) => setUserText?.(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' && onSendText) {
-                      onSendText();
-                    }
-                  }}
-                  placeholder="Type a message..."
-                  className="flex-1 px-4 py-3 bg-[#2f2f2f]/40 backdrop-blur-sm border border-[#404040]/50 rounded-xl text-[#ececec] placeholder-[#a0a0a0] focus:outline-none focus:border-[#8B5CF6] focus:shadow-lg focus:shadow-[#8B5CF6]/30 transition-all"
-                  disabled={!isConnected}
-                />
-                <Button
-                  onClick={onSendText}
-                  disabled={!isConnected || !userText.trim()}
-                  variant="primary"
-                  className="px-6 text-sm rounded-xl shadow-lg shadow-purple-900/20"
-                >
-                  Send
-                </Button>
-              </div>
-
-              {/* Action Buttons Row */}
-              <div className="flex gap-3 items-center">
-                {/* Connect/Disconnect button - moved from header */}
-                <Button
-                  onClick={connect}
-                  variant={isConnected ? 'stop' : 'primary'}
-                  className="text-sm text-[#ececec]"
-                >
-                  {isConnected ? 'Disconnect' : 'Connect'}
-                </Button>
-
-                <button
-                  onClick={onCameraClick}
-                  disabled={!isConnected}
-                  className="flex items-center gap-2 px-4 py-2 bg-[#2f2f2f]/40 backdrop-blur-sm border border-[#404040]/50 rounded-xl text-sm text-[#ececec] hover:bg-[#3a3a3a]/60 hover:border-[#6366F1]/40 disabled:opacity-50 disabled:cursor-not-allowed transition-all"
-                >
-                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
-                  </svg>
-                  Camera
-                </button>
-
-                <div className="flex items-center gap-2 px-4 py-2 bg-[#2f2f2f]/30 backdrop-blur-sm border border-[#404040]/40 rounded-xl text-xs text-[#a0a0a0]">
-                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
-                  </svg>
-                  {tokenDisplay}
+        {/* Example Prompts - Horizontal scroll above input */}
+        {!isConnected && (
+          <div className="flex-shrink-0 px-4 pb-3">
+            <div className="max-w-3xl mx-auto">
+              <div className="text-sm text-[#a0a0a0] mb-2">Try asking me to:</div>
+              <div className="flex gap-3 overflow-x-auto pb-2">
+                <div className="flex-shrink-0 p-3 bg-[#2f2f2f]/20 backdrop-blur-sm border border-[#404040]/30 rounded-xl hover:bg-[#2f2f2f]/40 hover:border-[#6366F1]/30 transition-all cursor-pointer min-w-[300px]">
+                  <div className="text-sm text-[#ececec]">&quot;Call my gym at [phone number] and cancel my membership&quot;</div>
+                </div>
+                <div className="flex-shrink-0 p-3 bg-[#2f2f2f]/20 backdrop-blur-sm border border-[#404040]/30 rounded-xl hover:bg-[#2f2f2f]/40 hover:border-[#6366F1]/30 transition-all cursor-pointer min-w-[300px]">
+                  <div className="text-sm text-[#ececec]">&quot;Call this auto shop at [phone number] and ask about oil change pricing&quot;</div>
+                </div>
+                <div className="flex-shrink-0 p-3 bg-[#2f2f2f]/20 backdrop-blur-sm border border-[#404040]/30 rounded-xl hover:bg-[#2f2f2f]/40 hover:border-[#6366F1]/30 transition-all cursor-pointer min-w-[300px]">
+                  <div className="text-sm text-[#ececec]">&quot;Look up [pizza/coffee/sushi] places near me&quot;</div>
+                </div>
+                <div className="flex-shrink-0 p-3 bg-[#2f2f2f]/20 backdrop-blur-sm border border-[#404040]/30 rounded-xl hover:bg-[#2f2f2f]/40 hover:border-[#6366F1]/30 transition-all cursor-pointer min-w-[300px]">
+                  <div className="text-sm text-[#ececec]">&quot;Prank call my friend at [phone number] and tell him he won a Tesla robot&quot;</div>
                 </div>
               </div>
             </div>
           </div>
         )}
+
+        {/* Input Area - Fixed at bottom, always visible */}
+        <div className="flex-shrink-0 border-t border-[#404040]/50 bg-black/30 backdrop-blur-md">
+          <div className="max-w-3xl mx-auto px-4 py-3">
+            {isConnected ? (
+              <>
+                {/* Text Input Row - Only when connected */}
+                <div className="flex gap-2 mb-3">
+                  <input
+                    type="text"
+                    value={userText}
+                    onChange={(e) => setUserText?.(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && onSendText) {
+                        onSendText();
+                      }
+                    }}
+                    placeholder="Type a message..."
+                    className="flex-1 px-4 py-3 bg-[#2f2f2f]/40 backdrop-blur-sm border border-[#404040]/50 rounded-xl text-[#ececec] placeholder-[#a0a0a0] focus:outline-none focus:border-[#8B5CF6] focus:shadow-lg focus:shadow-[#8B5CF6]/30 transition-all"
+                  />
+                  <Button
+                    onClick={onSendText}
+                    disabled={!userText.trim()}
+                    variant="primary"
+                    className="px-6 text-sm rounded-xl shadow-lg shadow-purple-900/20"
+                  >
+                    Send
+                  </Button>
+                </div>
+
+                {/* Action Buttons Row - Connected */}
+                <div className="flex gap-3 items-center">
+                  <Button
+                    onClick={connect}
+                    variant="stop"
+                    className="text-sm text-[#ececec]"
+                  >
+                    Disconnect
+                  </Button>
+
+                  <button
+                    onClick={onCameraClick}
+                    className="flex items-center gap-2 px-4 py-2 bg-[#2f2f2f]/40 backdrop-blur-sm border border-[#404040]/50 rounded-xl text-sm text-[#ececec] hover:bg-[#3a3a3a]/60 hover:border-[#6366F1]/40 transition-all"
+                  >
+                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
+                    </svg>
+                    Camera
+                  </button>
+
+                  <div className="flex items-center gap-2 px-4 py-2 bg-[#2f2f2f]/30 backdrop-blur-sm border border-[#404040]/40 rounded-xl text-xs text-[#a0a0a0]">
+                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
+                    </svg>
+                    {tokenDisplay}
+                  </div>
+                </div>
+              </>
+            ) : (
+              /* Just Connect button when disconnected */
+              <div className="flex justify-end">
+                <Button
+                  onClick={connect}
+                  variant="primary"
+                  className="text-sm text-[#ececec]"
+                >
+                  Connect
+                </Button>
+              </div>
+            )}
+          </div>
+        </div>
       </div>
     </div>
   );
