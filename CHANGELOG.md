@@ -77,6 +77,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Moved Connect/Disconnect button from header to bottom input area for better UX
 - Chat sessions now persist across page refreshes and disconnects
 - Phone call records now linked to originating chat session for context tracking
+- Improved type safety in chat history pages by using unknown types with type guards instead of any
+- Added coding standard to CLAUDE.md requiring linting warnings to remain visible rather than being suppressed
 
 ## [2025-10-18]
 
