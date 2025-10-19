@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from 'react';
 import { supabase, type UserUsage } from '@/lib/supabase';
 import type { User } from '@supabase/supabase-js';
 import { USAGE_CONFIG } from '@/lib/config';
+import { debugLog } from '@/lib/debug';
 
 interface TokenUsage {
   textInput: number;
@@ -39,30 +40,30 @@ export function useSubscription({ tokenUsage, onUserUsageUpdate }: UseSubscripti
 
   // Function to check auth and load usage - extracted for reusability
   const checkAuthAndLoadUsage = async () => {
-    console.log('[AUTH DEBUG] checkAuthAndLoadUsage called, guard status:', isCheckingAuth.current);
+    debugLog('[AUTH DEBUG] checkAuthAndLoadUsage called, guard status:', isCheckingAuth.current);
 
     // Prevent concurrent calls
     if (isCheckingAuth.current) {
-      console.log('[AUTH DEBUG] Guard blocked concurrent call');
+      debugLog('[AUTH DEBUG] Guard blocked concurrent call');
       return;
     }
 
     isCheckingAuth.current = true;
-    console.log('[AUTH DEBUG] Setting isLoadingAuth = true');
+    debugLog('[AUTH DEBUG] Setting isLoadingAuth = true');
     setIsLoadingAuth(true);
 
     try {
       // Check if user is authenticated
-      console.log('[AUTH DEBUG] Calling supabase.auth.getUser()');
+      debugLog('[AUTH DEBUG] Calling supabase.auth.getUser()');
       const startTime = Date.now();
       const { data: { user } } = await supabase.auth.getUser();
-      console.log('[AUTH DEBUG] getUser() completed in', Date.now() - startTime, 'ms, user:', user?.email || 'null');
+      debugLog('[AUTH DEBUG] getUser() completed in', Date.now() - startTime, 'ms, user:', user?.email || 'null');
 
       if (user) {
         setUser(user);
 
         // Check if user has a usage record
-        console.log('[AUTH DEBUG] Querying user_usage for user_id:', user.id);
+        debugLog('[AUTH DEBUG] Querying user_usage for user_id:', user.id);
         const { data: usage, error } = await supabase
           .from('user_usage')
           .select('*')
@@ -70,7 +71,7 @@ export function useSubscription({ tokenUsage, onUserUsageUpdate }: UseSubscripti
           .single();
 
         if (error && error.code === 'PGRST116') {
-          console.log('[AUTH DEBUG] No usage record found, creating with upsert');
+          debugLog('[AUTH DEBUG] No usage record found, creating with upsert');
           // No record exists, create one with upsert to handle race conditions
           const { data: newUsage, error: createError } = await supabase
             .from('user_usage')
@@ -99,7 +100,7 @@ export function useSubscription({ tokenUsage, onUserUsageUpdate }: UseSubscripti
             .single();
 
           if (!createError && newUsage) {
-            console.log('[AUTH DEBUG] Usage record created successfully');
+            debugLog('[AUTH DEBUG] Usage record created successfully');
             const typedUsage = newUsage as UserUsage;
             setUserUsage(typedUsage);
             // LEGACY 2025-10-18: No localStorage to clear - anonymous users no longer supported
@@ -113,7 +114,7 @@ export function useSubscription({ tokenUsage, onUserUsageUpdate }: UseSubscripti
             console.error('[AUTH DEBUG] Failed to create usage record:', createError);
           }
         } else if (usage) {
-          console.log('[AUTH DEBUG] Usage record found:', { email: usage.email, stripe_price_id: usage.stripe_price_id });
+          debugLog('[AUTH DEBUG] Usage record found:', { email: usage.email, stripe_price_id: usage.stripe_price_id });
           const typedUsage = usage as UserUsage;
           setUserUsage(typedUsage);
 
@@ -125,7 +126,7 @@ export function useSubscription({ tokenUsage, onUserUsageUpdate }: UseSubscripti
         }
       } else {
         // Not authenticated
-        console.log('[AUTH DEBUG] No user authenticated, clearing state');
+        debugLog('[AUTH DEBUG] No user authenticated, clearing state');
         setUser(null);
         setUserUsage(null);
 
@@ -134,7 +135,7 @@ export function useSubscription({ tokenUsage, onUserUsageUpdate }: UseSubscripti
         }
       }
     } finally {
-      console.log('[AUTH DEBUG] Finally block - clearing guard and setting isLoadingAuth = false');
+      debugLog('[AUTH DEBUG] Finally block - clearing guard and setting isLoadingAuth = false');
       isCheckingAuth.current = false;
       setIsLoadingAuth(false);
     }
@@ -142,32 +143,32 @@ export function useSubscription({ tokenUsage, onUserUsageUpdate }: UseSubscripti
 
   // Check auth state and load usage on mount
   useEffect(() => {
-    console.log('[AUTH DEBUG] useEffect mount - calling checkAuthAndLoadUsage');
+    debugLog('[AUTH DEBUG] useEffect mount - calling checkAuthAndLoadUsage');
     checkAuthAndLoadUsage();
 
     // Listen for auth state changes
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       async (event, session) => {
-        console.log('[AUTH DEBUG] Auth state change event:', event, 'user:', session?.user?.email || 'null');
+        debugLog('[AUTH DEBUG] Auth state change event:', event, 'user:', session?.user?.email || 'null');
 
         if (event === 'SIGNED_IN' && session?.user) {
           // Only reload if we don't already have this user (prevents tab refocus hang)
           if (!userRef.current || userRef.current.id !== session.user.id) {
-            console.log('[AUTH DEBUG] SIGNED_IN event - new user, calling checkAuthAndLoadUsage');
+            debugLog('[AUTH DEBUG] SIGNED_IN event - new user, calling checkAuthAndLoadUsage');
             // User just signed in, update state directly without reload
             // This prevents the flickering issue caused by reload loops
             await checkAuthAndLoadUsage();
 
             // Clear auth tokens from URL to prevent re-detection
             if (window.location.hash.includes('access_token')) {
-              console.log('[AUTH DEBUG] Cleaning access_token from URL hash');
+              debugLog('[AUTH DEBUG] Cleaning access_token from URL hash');
               window.history.replaceState({}, document.title, window.location.pathname);
             }
           } else {
-            console.log('[AUTH DEBUG] SIGNED_IN event - user already loaded (tab refocus), skipping checkAuthAndLoadUsage');
+            debugLog('[AUTH DEBUG] SIGNED_IN event - user already loaded (tab refocus), skipping checkAuthAndLoadUsage');
           }
         } else if (event === 'SIGNED_OUT') {
-          console.log('[AUTH DEBUG] SIGNED_OUT event - clearing user state');
+          debugLog('[AUTH DEBUG] SIGNED_OUT event - clearing user state');
           setUser(null);
           setUserUsage(null);
 
@@ -175,11 +176,11 @@ export function useSubscription({ tokenUsage, onUserUsageUpdate }: UseSubscripti
             onUserUsageUpdate(null);
           }
         } else if (event === 'TOKEN_REFRESHED') {
-          console.log('[AUTH DEBUG] TOKEN_REFRESHED event - ignoring (not calling checkAuthAndLoadUsage)');
+          debugLog('[AUTH DEBUG] TOKEN_REFRESHED event - ignoring (not calling checkAuthAndLoadUsage)');
         } else if (event === 'INITIAL_SESSION') {
-          console.log('[AUTH DEBUG] INITIAL_SESSION event - ignoring (mount handles this)');
+          debugLog('[AUTH DEBUG] INITIAL_SESSION event - ignoring (mount handles this)');
         } else {
-          console.log('[AUTH DEBUG] Unhandled auth event:', event);
+          debugLog('[AUTH DEBUG] Unhandled auth event:', event);
         }
       }
     );
@@ -195,7 +196,7 @@ export function useSubscription({ tokenUsage, onUserUsageUpdate }: UseSubscripti
     const subscriptionStatus = params.get('subscription');
 
     if (subscriptionStatus === 'success') {
-      console.log('Detected return from Stripe checkout - refreshing subscription data');
+      debugLog('Detected return from Stripe checkout - refreshing subscription data');
 
       // Clean URL immediately to prevent re-triggers
       window.history.replaceState({}, '', window.location.pathname);
@@ -204,27 +205,27 @@ export function useSubscription({ tokenUsage, onUserUsageUpdate }: UseSubscripti
       checkAuthAndLoadUsage().then(() => {
         // Check if subscription was actually updated
         if (!userUsageRef.current?.stripe_price_id) {
-          console.log('Subscription not updated yet, scheduling retry for webhook race condition');
+          debugLog('Subscription not updated yet, scheduling retry for webhook race condition');
 
           // Retry after 2 seconds if still on free tier (webhook might be processing)
           setTimeout(async () => {
-            console.log('Retrying subscription data fetch');
+            debugLog('Retrying subscription data fetch');
             await checkAuthAndLoadUsage();
 
             // Final check after retry
             if (!userUsageRef.current?.stripe_price_id) {
               console.warn('Subscription still not updated after retry - webhook may be delayed');
             } else {
-              console.log('Subscription successfully updated after retry');
+              debugLog('Subscription successfully updated after retry');
             }
           }, 2000);
         } else {
-          console.log('Subscription already updated on first fetch');
+          debugLog('Subscription already updated on first fetch');
         }
       });
     } else if (subscriptionStatus === 'cancelled') {
       // User cancelled the checkout
-      console.log('User cancelled Stripe checkout');
+      debugLog('User cancelled Stripe checkout');
       // Clean URL
       window.history.replaceState({}, '', window.location.pathname);
     }

@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { Button } from './ui/Button';
 import { supabase } from '@/lib/supabase';
 import { USAGE_CONFIG } from '@/lib/config';
+import { debugLog } from '@/lib/debug';
 import { User } from '@supabase/supabase-js';
 import { UserUsage } from '@/lib/supabase';
 
@@ -32,7 +33,7 @@ export function UsageLimitModal({ isOpen, onClose, remainingSeconds, remainingTo
       const hasExhaustedTokens = remainingTokens !== undefined && remainingTokens <= 0;
 
       // Debug logging to understand tier detection
-      console.log('UsageLimitModal - Tier Detection Debug:', {
+      debugLog('UsageLimitModal - Tier Detection Debug:', {
         userEmail: user.email,
         stripe_price_id: userUsage.stripe_price_id,
         stripe_price_id_trimmed: userUsage.stripe_price_id?.trim(),
@@ -48,23 +49,23 @@ export function UsageLimitModal({ isOpen, onClose, remainingSeconds, remainingTo
 
       // Determine tier from price ID (using .trim() to handle env var whitespace)
       if (userUsage.stripe_price_id?.trim() === process.env.NEXT_PUBLIC_STRIPE_BASIC_PRICE_ID?.trim()) {
-        console.log('Setting tier to BASIC');
+        debugLog('Setting tier to BASIC');
         setUserTier('basic');
         // Basic users who hit limit should see Pro upgrade only
         setShowSubscriptionOptions(hasExhaustedTokens);
       } else if (userUsage.stripe_price_id?.trim() === process.env.NEXT_PUBLIC_STRIPE_PRO_PRICE_ID?.trim()) {
-        console.log('Setting tier to PRO');
+        debugLog('Setting tier to PRO');
         setUserTier('pro');
         // Pro users who hit limit see "coming soon" message
         setShowSubscriptionOptions(hasExhaustedTokens);
       } else {
-        console.log('Setting tier to FREE');
+        debugLog('Setting tier to FREE');
         setUserTier('free');
         // Free users who hit limit see both subscription options
         setShowSubscriptionOptions(hasExhaustedTokens);
       }
     } else {
-      console.log('UsageLimitModal - No user or userUsage:', {
+      debugLog('UsageLimitModal - No user or userUsage:', {
         hasUser: !!user,
         hasUserUsage: !!userUsage,
         userEmail: user?.email,
@@ -197,7 +198,7 @@ export function UsageLimitModal({ isOpen, onClose, remainingSeconds, remainingTo
 
       // 10-6-25: Handle instant upgrade/downgrade response (Subscriptions API)
       if (data.upgraded) {
-        console.log('Instant tier change successful:', data.message);
+        debugLog('Instant tier change successful:', data.message);
         // Reload page to refresh user data and show new token limits
         // TODO: Could add a success message before reload
         window.location.reload();

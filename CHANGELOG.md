@@ -72,6 +72,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Link between phone calls and chat sessions via chat_session_id foreign key
 - API routes for creating, listing, viewing, and deleting chat sessions
 - ChatSessionRegistry class following CallRegistry pattern for database operations
+- Debug token system to hide console logs from production users while allowing admin access via URL parameter
+- Debug utility module with debugLog function for controlled logging
 
 ### Changed
 - Moved Connect/Disconnect button from header to bottom input area for better UX
@@ -82,6 +84,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Phone call records now linked to originating chat session for context tracking
 - Improved type safety in chat history pages by using unknown types with type guards instead of any
 - Added coding standard to CLAUDE.md requiring linting warnings to remain visible rather than being suppressed
+- Replaced all debug console.log statements with debugLog to prevent exposing debug information to production users
 
 ## [2025-10-18]
 

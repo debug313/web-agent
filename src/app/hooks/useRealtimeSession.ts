@@ -13,6 +13,7 @@ import { getToken } from '../server/token.action';
 import { useEvent } from '@/app/contexts/EventContext';
 import { useHandleSessionHistory } from '@/app/hooks/useHandleSessionHistory';
 import { USAGE_CONFIG } from '@/lib/config';
+import { debugLog } from '@/lib/debug';
 import type { TokenUsage } from '@/app/hooks/useTokenTracking';
 import type { User } from '@supabase/supabase-js';
 import type { UserUsage } from '@/lib/supabase';
@@ -71,12 +72,12 @@ export function useRealtimeSession({
   const createSession = () => {
     // Clean up any existing session first
     if (session.current) {
-      console.log('Cleaning up existing session before creating new one');
+      debugLog('Cleaning up existing session before creating new one');
       session.current.close();
       session.current = null;
     }
 
-    console.log('Creating new RealtimeSession');
+    debugLog('Creating new RealtimeSession');
     session.current = new RealtimeSession(agent, {
       model: 'gpt-realtime',
       outputGuardrails: guardrails,
@@ -112,8 +113,8 @@ export function useRealtimeSession({
         const usage = evt.response.usage;
 
         // VERIFICATION LOGGING - Log raw event data
-        console.log('========== TOKEN VERIFICATION ==========');
-        console.log('Raw response.done event usage:', {
+        debugLog('========== TOKEN VERIFICATION ==========');
+        debugLog('Raw response.done event usage:', {
           input_tokens: usage.input_tokens,
           output_tokens: usage.output_tokens,
           total_tokens: usage.total_tokens,
@@ -126,7 +127,7 @@ export function useRealtimeSession({
         const updated: TokenUsage = { ...currentTokens, total: 0 } as TokenUsage;
 
         // Log previous state for comparison
-        console.log('Previous tracked state:', {
+        debugLog('Previous tracked state:', {
           textInput: currentTokens.textInput,
           audioInput: currentTokens.audioInput,
           textOutput: currentTokens.textOutput,
@@ -153,7 +154,7 @@ export function useRealtimeSession({
           updated.textOutput = currentTokens.textOutput + (outputDetails.text_tokens || 0);
           updated.audioOutput = currentTokens.audioOutput + (outputDetails.audio_tokens || 0);
 
-          console.log('Using DETAILED breakdown');
+          debugLog('Using DETAILED breakdown');
         }
         // Fallback to simple totals if details aren't available
         else if (usage.input_tokens !== undefined && usage.output_tokens !== undefined) {
@@ -164,7 +165,7 @@ export function useRealtimeSession({
           // output_tokens is PER-RESPONSE - sum all outputs
           updated.audioOutput = currentTokens.audioOutput + usage.output_tokens;  // SUM
 
-          console.log('Using SIMPLE totals (WebRTC typical)');
+          debugLog('Using SIMPLE totals (WebRTC typical)');
         }
 
         // Calculate total: text + audio for both input and output
@@ -173,7 +174,7 @@ export function useRealtimeSession({
                        updated.textOutput + updated.audioOutput;  // Output (summed)
 
         // VERIFICATION - Compare our calculation with OpenAI's total
-        console.log('Updated tracked state:', {
+        debugLog('Updated tracked state:', {
           textInput: updated.textInput,
           audioInput: updated.audioInput,
           textOutput: updated.textOutput,
@@ -185,19 +186,19 @@ export function useRealtimeSession({
         // Cross-check: For simple events, our total should match
         if (usage.input_tokens !== undefined && usage.output_tokens !== undefined) {
           const expectedTotal = usage.input_tokens + currentTokens.audioOutput + usage.output_tokens;
-          console.log('VERIFICATION CHECK:');
-          console.log(`  OpenAI reports: ${usage.total_tokens || 'N/A'} total tokens`);
-          console.log(`  Our calculation: ${updated.total} total tokens`);
-          console.log(`  Expected (input + all outputs): ${expectedTotal}`);
+          debugLog('VERIFICATION CHECK:');
+          debugLog(`  OpenAI reports: ${usage.total_tokens || 'N/A'} total tokens`);
+          debugLog(`  Our calculation: ${updated.total} total tokens`);
+          debugLog(`  Expected (input + all outputs): ${expectedTotal}`);
 
           if (usage.total_tokens && Math.abs(usage.total_tokens - updated.total) > 5) {
             console.warn('WARNING: Token mismatch detected! Difference:', usage.total_tokens - updated.total);
           } else {
-            console.log('✓ Token tracking verified - matches OpenAI!');
+            debugLog('✓ Token tracking verified - matches OpenAI!');
           }
         }
 
-        console.log('========================================');
+        debugLog('========================================');
 
         // Update token usage via callback
         if (onTokenUsageUpdate) {
@@ -323,7 +324,7 @@ export function useRealtimeSession({
     // Cleanup function to close session on unmount
     return () => {
       if (session.current) {
-        console.log('Cleaning up RealtimeSession on unmount');
+        debugLog('Cleaning up RealtimeSession on unmount');
         session.current.close();
         session.current = null;
       }
@@ -340,7 +341,7 @@ export function useRealtimeSession({
     } else {
       // Ensure session exists before attempting to connect
       if (!session.current) {
-        console.log('No session exists, creating new session before connecting');
+        debugLog('No session exists, creating new session before connecting');
         createSession();
       }
 

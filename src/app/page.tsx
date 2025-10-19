@@ -9,6 +9,7 @@ import { useState, useRef, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { App } from '@/app/components/App';
 import { supabase } from '@/lib/supabase';
+import { initDebugMode } from '@/lib/debug';
 import { CameraCapture } from '@/app/components/CameraCapture';
 import { UsageLimitModal } from '@/app/components/UsageLimitModal';
 import { DevTokenPanel } from '@/app/components/DevTokenPanel';
@@ -345,6 +346,11 @@ function HomeContent() {
     // LEGACY 10-4-25: Removed getUserTokenLimit - now using database total_tokens_granted directly
     // getUserTokenLimit,
   });
+
+  // Initialize debug mode from URL parameter
+  useEffect(() => {
+    initDebugMode();
+  }, []);
 
   // Chat session management helpers
   const createChatSession = async (userId: string): Promise<string> => {

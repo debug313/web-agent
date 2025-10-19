@@ -112,6 +112,28 @@ Only suppress linting rules when:
 Bad: `// eslint-disable-next-line react-hooks/exhaustive-deps`
 Good: Leave warning visible or fix the dependency array properly
 
+## Console Logging
+
+Debug logs must be gated behind the debug token system to keep production console clean.
+
+**Pattern:**
+```typescript
+import { debugLog } from '@/lib/debug';
+
+// Debug/informational logs (hidden by default)
+debugLog('[AUTH DEBUG] User logged in:', user.email);
+
+// Error logs (always visible, needed for production debugging)
+console.error('Failed to load user data:', error);
+console.warn('API rate limit approaching');
+```
+
+**Rules:**
+- Use `debugLog()` for development/debugging information
+- Use `console.error()` and `console.warn()` for production errors
+- Never use `console.log()` directly (users will see it)
+- Enable debug mode via URL: `?debug=2025-secure-debug`
+
 ## Token-Based Usage System
 
 Limits defined in `src/lib/config.ts` USAGE_CONFIG object:

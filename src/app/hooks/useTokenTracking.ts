@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 // LEGACY 10-4-25: Removed getUserTokenLimit import - now using database total_tokens_granted
 import { USAGE_CONFIG } from '@/lib/config';
+import { debugLog } from '@/lib/debug';
 import type { User } from '@supabase/supabase-js';
 import type { UserUsage } from '@/lib/supabase';
 
@@ -78,22 +79,22 @@ export function useTokenTracking({ user, userUsage, userRef }: UseTokenTrackingP
   // Helper function to save token usage to backend
   const saveTokenUsage = async (usage: TokenUsage) => {
     // VERIFICATION LOGGING - Show what's being saved to database
-    console.log('========== SAVING TOKEN USAGE ==========');
-    console.log('Total tokens to save:', usage.total);
-    console.log('Breakdown:');
-    console.log('  Input tokens:', {
+    debugLog('========== SAVING TOKEN USAGE ==========');
+    debugLog('Total tokens to save:', usage.total);
+    debugLog('Breakdown:');
+    debugLog('  Input tokens:', {
       text: usage.textInput,
       textCached: usage.textInputCached,
       audio: usage.audioInput,
       audioCached: usage.audioInputCached,
       total: usage.textInput + usage.audioInput
     });
-    console.log('  Output tokens:', {
+    debugLog('  Output tokens:', {
       text: usage.textOutput,
       audio: usage.audioOutput,
       total: usage.textOutput + usage.audioOutput
     });
-    console.log('  Grand total (excluding cached):', usage.total);
+    debugLog('  Grand total (excluding cached):', usage.total);
 
     // Use userRef.current to get the current user value (fixes stale closure bug)
     const currentUser = userRef?.current;
@@ -107,8 +108,8 @@ export function useTokenTracking({ user, userUsage, userRef }: UseTokenTrackingP
     // }
 
     if (!currentUser) {
-      console.log('No authenticated user - cannot save tokens');
-      console.log('========================================');
+      debugLog('No authenticated user - cannot save tokens');
+      debugLog('========================================');
       return;
     }
 
@@ -118,8 +119,8 @@ export function useTokenTracking({ user, userUsage, userRef }: UseTokenTrackingP
         tokenUsage: usage,
         timestamp: new Date().toISOString()
       };
-      console.log('Payload to /api/usage/update:', payload);
-      console.log('========================================');
+      debugLog('Payload to /api/usage/update:', payload);
+      debugLog('========================================');
 
       const response = await fetch('/api/usage/update', {
         method: 'POST',
