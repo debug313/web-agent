@@ -91,6 +91,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Chat history detail page now uses History component to display phone calls as collapsible tool cards
 - Resume feature auto-connects with previous context injected into new session
 
+### Fixed
+- Wrapped main page component in Suspense boundary to fix Next.js build error with useSearchParams
+
 ## [2025-10-18]
 
 ### Added

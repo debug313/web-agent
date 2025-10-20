@@ -5,7 +5,7 @@ import {
   RealtimeOutputGuardrail,
   RealtimeItem,
 } from '@openai/agents/realtime';
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { App } from '@/app/components/App';
 import { supabase } from '@/lib/supabase';
@@ -656,7 +656,9 @@ export default function Home() {
   return (
     <TranscriptProvider>
       <EventProvider>
-        <HomeContent />
+        <Suspense fallback={<div className="flex items-center justify-center min-h-screen"><div className="text-white">Loading...</div></div>}>
+          <HomeContent />
+        </Suspense>
       </EventProvider>
     </TranscriptProvider>
   );
