@@ -6,7 +6,7 @@ import {
   RealtimeItem,
 } from '@openai/agents/realtime';
 import { useState, useRef, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { App } from '@/app/components/App';
 import { supabase } from '@/lib/supabase';
 import { initDebugMode } from '@/lib/debug';
@@ -273,6 +273,7 @@ const guardrails: RealtimeOutputGuardrail[] = [];
 
 function HomeContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { logClientEvent } = useEvent();
   const [showLimitModal, setShowLimitModal] = useState(false);
   const [showDevPanel, setShowDevPanel] = useState(false);
@@ -280,6 +281,8 @@ function HomeContent() {
   const [showDebugButton, setShowDebugButton] = useState(false);
   const [showCameraModal, setShowCameraModal] = useState(false);
   const [currentChatSessionId, setCurrentChatSessionId] = useState<string | null>(null);
+  const [initialMessages, setInitialMessages] = useState<RealtimeItem[] | null>(null);
+  const [shouldAutoConnect, setShouldAutoConnect] = useState(false);
 
   // Title click detection (10 clicks in 3 seconds for debug button + dev panel)
   const titleClickCount = useRef(0);
@@ -343,6 +346,7 @@ function HomeContent() {
     userRef,
     userUsageRef,
     saveTokenUsage,
+    initialMessages: initialMessages || undefined,
     // LEGACY 10-4-25: Removed getUserTokenLimit - now using database total_tokens_granted directly
     // getUserTokenLimit,
   });
@@ -351,6 +355,57 @@ function HomeContent() {
   useEffect(() => {
     initDebugMode();
   }, []);
+
+  // Resume session from query parameter
+  useEffect(() => {
+    const resumeId = searchParams.get('resume');
+    if (resumeId && user) {
+      // Fetch session data
+      const fetchSession = async () => {
+        try {
+          const { data: { session: authSession } } = await supabase.auth.getSession();
+          if (!authSession) return;
+
+          const response = await fetch(`/api/chat-sessions/${resumeId}`, {
+            headers: {
+              'Authorization': `Bearer ${authSession.access_token}`
+            }
+          });
+
+          if (response.ok) {
+            const data = await response.json();
+            setInitialMessages(data.messages || []);
+            setShouldAutoConnect(true);
+            // Clean URL
+            router.replace('/');
+            logClientEvent({
+              type: 'resume_session_loaded',
+              sessionId: resumeId,
+              messageCount: data.messages?.length || 0
+            });
+          }
+        } catch (error) {
+          console.error('Failed to load session for resume:', error);
+          logClientEvent({
+            type: 'resume_session_failed',
+            sessionId: resumeId,
+            error: error instanceof Error ? error.message : String(error)
+          });
+        }
+      };
+
+      fetchSession();
+    }
+  }, [searchParams, user, router, logClientEvent]);
+
+  // Auto-connect after loading resume messages
+  useEffect(() => {
+    if (shouldAutoConnect && initialMessages && !isConnected && user) {
+      setShouldAutoConnect(false);
+      // Trigger connection
+      connect();
+    }
+  }, [shouldAutoConnect, initialMessages, isConnected, user]);
 
   // Chat session management helpers
   const createChatSession = async (userId: string): Promise<string> => {

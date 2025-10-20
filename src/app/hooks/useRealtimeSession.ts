@@ -27,6 +27,7 @@ interface UseRealtimeSessionProps {
   userRef?: React.MutableRefObject<User | null>;
   userUsageRef?: React.MutableRefObject<UserUsage | null>;
   saveTokenUsage?: (usage: TokenUsage) => void;
+  initialMessages?: RealtimeItem[];
   // LEGACY 10-4-25: No longer needed - using database total_tokens_granted directly
   // getUserTokenLimit?: (priceId: string | null) => number;
 }
@@ -40,6 +41,7 @@ export function useRealtimeSession({
   userRef,
   userUsageRef,
   saveTokenUsage,
+  initialMessages,
   // LEGACY 10-4-25: Removed - now using userUsageRef.current.total_tokens_granted
   // getUserTokenLimit,
 }: UseRealtimeSessionProps) {
@@ -67,6 +69,9 @@ export function useRealtimeSession({
   useEffect(() => {
     tokenUsageRef.current = tokenUsage;
   }, [tokenUsage]);
+
+  // Track whether initial messages have been loaded (for resume feature)
+  const initialMessagesLoadedRef = useRef(false);
 
   // Function to create a new session with all event handlers
   const createSession = () => {
@@ -275,6 +280,24 @@ export function useRealtimeSession({
       // Log each history item to EventContext
       if (Array.isArray(history)) {
         history.forEach(item => logHistoryItem(item));
+      }
+
+      // Inject initial messages for resume feature (only once after connection)
+      if (history.length === 0 && !initialMessagesLoadedRef.current && initialMessages && initialMessages.length > 0) {
+        initialMessagesLoadedRef.current = true;
+        debugLog(`Resuming session with ${initialMessages.length} previous messages`);
+
+        // Filter to only message items (SDK ignores function_call items)
+        const messagesOnly = initialMessages.filter(item => item.type === 'message');
+
+        if (messagesOnly.length > 0) {
+          session.current?.updateHistory(messagesOnly);
+          logClientEvent({
+            type: 'session_resumed',
+            messageCount: messagesOnly.length,
+            totalItems: initialMessages.length
+          });
+        }
       }
     });
 

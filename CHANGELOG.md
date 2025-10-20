@@ -74,6 +74,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - ChatSessionRegistry class following CallRegistry pattern for database operations
 - Debug token system to hide console logs from production users while allowing admin access via URL parameter
 - Debug utility module with debugLog function for controlled logging
+- Resume Chat button on chat history detail page to continue previous conversations
+- Phone call transcripts now visible in chat history alongside messages
+- Automatic message injection when resuming sessions to restore conversation context
 
 ### Changed
 - Moved Connect/Disconnect button from header to bottom input area for better UX
@@ -85,6 +88,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Improved type safety in chat history pages by using unknown types with type guards instead of any
 - Added coding standard to CLAUDE.md requiring linting warnings to remain visible rather than being suppressed
 - Replaced all debug console.log statements with debugLog to prevent exposing debug information to production users
+- Chat history detail page now uses History component to display phone calls as collapsible tool cards
+- Resume feature auto-connects with previous context injected into new session
 
 ## [2025-10-18]
 

@@ -45,16 +45,6 @@ Follow these principles to maintain code quality:
 - Don't optimize prematurely
 - Don't add features "just in case"
 
-Example of over-engineering to avoid:
-```typescript
-// Bad: Over-engineered
-class TokenValidatorFactory {
-  createValidator(type: string): ITokenValidator { ... }
-}
-
-// Good: Simple and direct
-function validateToken(token: string): boolean { ... }
-```
 
 ## Architecture
 
@@ -71,7 +61,7 @@ Browser <-> Next.js (Vercel) <-> OpenAI Realtime API
 ```
 
 Key components:
-- `src/app/page.tsx` - Main UI orchestrator (reduced from 1083 to 254 lines)
+- `src/app/page.tsx` - Main UI orchestrator
 - `src/app/hooks/useRealtimeSession.ts` - WebRTC session management and token tracking
 - `src/app/hooks/useTokenTracking.ts` - Token limits, usage tracking, and persistence
 - `src/app/hooks/useSubscription.ts` - Authentication and subscription state management
@@ -119,7 +109,7 @@ export async function executeTool(args: z.infer<typeof toolArgsSchema>): Promise
 // Use unknown for data we process but don't control
 logClientEvent: (eventObj: Record<string, unknown>) => void
 
-// Document and suppress when any is required for SDK interop
+// Document when any is required for SDK interop
 // Using 'any' for session metadata to match OpenAI reference implementation
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const session = useRef<RealtimeSession<any> | null>(null);
