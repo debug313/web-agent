@@ -90,6 +90,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Replaced all debug console.log statements with debugLog to prevent exposing debug information to production users
 - Chat history detail page now uses History component to display phone calls as collapsible tool cards
 - Resume feature auto-connects with previous context injected into new session
+- Refactored RealtimeSession lifecycle to follow OpenAI SDK pattern: session created once on mount with all event handlers registered once, then reused across connect/disconnect cycles instead of recreating session on each reconnect
 
 ### Fixed
 - Wrapped main page component in Suspense boundary to fix Next.js build error with useSearchParams

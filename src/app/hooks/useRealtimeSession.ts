@@ -73,16 +73,10 @@ export function useRealtimeSession({
   // Track whether initial messages have been loaded (for resume feature)
   const initialMessagesLoadedRef = useRef(false);
 
-  // Function to create a new session with all event handlers
-  const createSession = () => {
-    // Clean up any existing session first
-    if (session.current) {
-      debugLog('Cleaning up existing session before creating new one');
-      session.current.close();
-      session.current = null;
-    }
-
-    debugLog('Creating new RealtimeSession');
+  // Initialize session once on mount with all event handlers
+  // Following OpenAI SDK pattern: create session once, reuse across connect/disconnect cycles
+  useEffect(() => {
+    debugLog('Creating RealtimeSession (once on mount)');
     session.current = new RealtimeSession(agent, {
       model: 'gpt-realtime',
       outputGuardrails: guardrails,
@@ -91,6 +85,7 @@ export function useRealtimeSession({
       },
     });
 
+    // Register all event handlers once - they persist across connect/disconnect cycles
     session.current.on('transport_event', (event: TransportEvent) => {
       setEvents((events) => [...events, event]);
       // Log to EventContext as well
@@ -237,9 +232,9 @@ export function useRealtimeSession({
 
         if (updated.total >= tokenLimit) {
           // Disconnect and show modal
+          // Note: Keep session alive for reconnection after upgrade
           setTimeout(() => {
             session.current?.close();
-            session.current = null;  // Properly null the reference after closing
             setIsConnected(false);
             if (onLimitReached) {
               onLimitReached();
@@ -338,11 +333,6 @@ export function useRealtimeSession({
         }
       },
     );
-  };
-
-  // Initialize session on mount
-  useEffect(() => {
-    createSession();
 
     // Cleanup function to close session on unmount
     return () => {
@@ -352,39 +342,23 @@ export function useRealtimeSession({
         session.current = null;
       }
     };
-  }, []);  // No dependencies - session should only be created once on mount
+  }, []);  // Empty dependencies - session created once on mount, handlers never re-registered
 
-  // Connect function
+  // Connect/disconnect function
+  // Following SDK pattern: reuse same session, don't recreate on disconnect
   const connect = async () => {
     if (isConnected) {
+      // Disconnect: close connection but keep session alive for reconnection
       await session.current?.close();
-      session.current = null;  // Properly null the reference after closing
       setIsConnected(false);
       logClientEvent({ type: 'disconnected' });
     } else {
-      // Ensure session exists before attempting to connect
-      if (!session.current) {
-        debugLog('No session exists, creating new session before connecting');
-        createSession();
-      }
-
-      // Check again to ensure session was created successfully
-      if (!session.current) {
-        console.error('Failed to create session');
-        logServerEvent({
-          type: 'connection_error',
-          error: 'Failed to create session'
-        });
-        return;
-      }
-
+      // Connect: session already exists from mount, just connect it
       const token = await getToken();
       try {
-        // Now we can safely connect since session.current exists
-        await session.current.connect({
+        await session.current?.connect({
           apiKey: token,
         });
-        // Only set connected state on successful connection
         setIsConnected(true);
         logServerEvent({
           type: 'connection_established',
@@ -475,7 +449,6 @@ export function useRealtimeSession({
     toggleMute,
     handleSendText,
     addImage,
-    createSession, // TODO: Future cleanup - not used externally, keep for manual session recreation if needed
 
     // Session ref for direct access if needed
     sessionRef: session,
