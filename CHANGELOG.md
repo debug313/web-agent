@@ -75,6 +75,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Updated webSearch agent instructions to clarify when to include vs omit location parameter
 - Added guidance for AI to ask user for location when query needs it but user didn't provide
 
+### Fixed
+- Fixed stale callback closures in useRealtimeSession by consolidating all mutable callbacks into single ref
+- Fixed stale handler closures in useHandleSessionHistory by synchronizing ref with fresh handlers on every render
+- Session event handlers now always use latest callback implementations from parent components
+
 ### Security
 - Added authentication to token usage update endpoint to prevent unauthorized token manipulation
 - Added user ID ownership verification to ensure users can only update their own token counts

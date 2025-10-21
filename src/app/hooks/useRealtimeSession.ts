@@ -70,6 +70,29 @@ export function useRealtimeSession({
     tokenUsageRef.current = tokenUsage;
   }, [tokenUsage]);
 
+  // Consolidated ref for all mutable callbacks (prevents stale closures)
+  const callbacksRef = useRef({
+    onTokenUsageUpdate,
+    onLimitReached,
+    saveTokenUsage,
+    logServerEvent,
+    logClientEvent,
+    logHistoryItem,
+  });
+
+  // Keep callbacks ref synchronized with latest values
+  useEffect(() => {
+    callbacksRef.current = {
+      onTokenUsageUpdate,
+      onLimitReached,
+      saveTokenUsage,
+      logServerEvent,
+      logClientEvent,
+      logHistoryItem,
+    };
+  }, [onTokenUsageUpdate, onLimitReached, saveTokenUsage,
+      logServerEvent, logClientEvent, logHistoryItem]);
+
   // Track whether initial messages have been loaded (for resume feature)
   const initialMessagesLoadedRef = useRef(false);
 
@@ -89,7 +112,7 @@ export function useRealtimeSession({
     session.current.on('transport_event', (event: TransportEvent) => {
       setEvents((events) => [...events, event]);
       // Log to EventContext as well
-      logServerEvent(event as Record<string, unknown>);
+      callbacksRef.current.logServerEvent(event as Record<string, unknown>);
 
       // Handle token usage tracking
       // Type for OpenAI response usage metrics
@@ -201,8 +224,8 @@ export function useRealtimeSession({
         debugLog('========================================');
 
         // Update token usage via callback
-        if (onTokenUsageUpdate) {
-          onTokenUsageUpdate(updated);
+        if (callbacksRef.current.onTokenUsageUpdate) {
+          callbacksRef.current.onTokenUsageUpdate(updated);
         }
 
         // Save periodically (every 100 tokens) or when crossing threshold
@@ -210,8 +233,8 @@ export function useRealtimeSession({
         const newThreshold = Math.floor(updated.total / 100);
 
         if (updated.total > 0 && newThreshold > prevThreshold) {
-          if (saveTokenUsage) {
-            saveTokenUsage(updated);
+          if (callbacksRef.current.saveTokenUsage) {
+            callbacksRef.current.saveTokenUsage(updated);
           }
         }
 
@@ -236,16 +259,16 @@ export function useRealtimeSession({
           setTimeout(() => {
             session.current?.close();
             setIsConnected(false);
-            if (onLimitReached) {
-              onLimitReached();
+            if (callbacksRef.current.onLimitReached) {
+              callbacksRef.current.onLimitReached();
             }
 
             // Save final token usage
-            if (saveTokenUsage) {
-              saveTokenUsage(updated);
+            if (callbacksRef.current.saveTokenUsage) {
+              callbacksRef.current.saveTokenUsage(updated);
             }
 
-            logClientEvent({
+            callbacksRef.current.logClientEvent({
               type: 'token_limit_reached',
               totalTokens: updated.total,
               tokenLimit,
@@ -258,7 +281,7 @@ export function useRealtimeSession({
 
     session.current.on('mcp_tools_changed', (tools) => {
       setMcpTools(tools.map((t) => t.name));
-      logServerEvent({ type: 'mcp_tools_changed', tools: tools.map(t => ({ name: t.name, description: t.description })) });
+      callbacksRef.current.logServerEvent({ type: 'mcp_tools_changed', tools: tools.map(t => ({ name: t.name, description: t.description })) });
     });
 
     session.current.on(
@@ -274,7 +297,7 @@ export function useRealtimeSession({
       sessionHistoryHandlers.current.handleHistoryUpdated(history);
       // Log each history item to EventContext
       if (Array.isArray(history)) {
-        history.forEach(item => logHistoryItem(item));
+        history.forEach(item => callbacksRef.current.logHistoryItem(item));
       }
 
       // Inject initial messages for resume feature (only once after connection)
@@ -287,7 +310,7 @@ export function useRealtimeSession({
 
         if (messagesOnly.length > 0) {
           session.current?.updateHistory(messagesOnly);
-          logClientEvent({
+          callbacksRef.current.logClientEvent({
             type: 'session_resumed',
             messageCount: messagesOnly.length,
             totalItems: initialMessages.length
@@ -304,17 +327,17 @@ export function useRealtimeSession({
     // Add missing event handlers
     session.current.on('error', (error) => {
       console.error('Session error:', error);
-      logServerEvent({ type: 'error', error: error instanceof Error ? error.message : String(error) });
+      callbacksRef.current.logServerEvent({ type: 'error', error: error instanceof Error ? error.message : String(error) });
     });
 
     session.current.on('audio_interrupted', () => {
-      logServerEvent({ type: 'audio_interrupted' });
+      callbacksRef.current.logServerEvent({ type: 'audio_interrupted' });
     });
 
     session.current.on(
       'tool_approval_requested',
       (_context, _agent, approvalRequest) => {
-        logServerEvent({
+        callbacksRef.current.logServerEvent({
           type: 'tool_approval_requested',
           tool: approvalRequest.approvalItem.rawItem.name,
           arguments: approvalRequest.approvalItem.rawItem.arguments,
@@ -326,10 +349,10 @@ export function useRealtimeSession({
 
         if (approved) {
           session.current?.approve(approvalRequest.approvalItem);
-          logClientEvent({ type: 'tool_approved', tool: approvalRequest.approvalItem.rawItem.name });
+          callbacksRef.current.logClientEvent({ type: 'tool_approved', tool: approvalRequest.approvalItem.rawItem.name });
         } else {
           session.current?.reject(approvalRequest.approvalItem);
-          logClientEvent({ type: 'tool_rejected', tool: approvalRequest.approvalItem.rawItem.name });
+          callbacksRef.current.logClientEvent({ type: 'tool_rejected', tool: approvalRequest.approvalItem.rawItem.name });
         }
       },
     );
@@ -354,7 +377,7 @@ export function useRealtimeSession({
       // Disconnect: close connection but keep session alive for reconnection
       await session.current?.close();
       setIsConnected(false);
-      logClientEvent({ type: 'disconnected' });
+      callbacksRef.current.logClientEvent({ type: 'disconnected' });
     } else {
       // Connect: session already exists from mount, just connect it
       const token = await getToken();
@@ -363,13 +386,13 @@ export function useRealtimeSession({
           apiKey: token,
         });
         setIsConnected(true);
-        logServerEvent({
+        callbacksRef.current.logServerEvent({
           type: 'connection_established',
           model: 'gpt-realtime'
         });
       } catch (error) {
         console.error('Failed to connect:', error);
-        logServerEvent({
+        callbacksRef.current.logServerEvent({
           type: 'connection_error',
           error: error instanceof Error ? error.message : String(error)
         });
@@ -382,7 +405,7 @@ export function useRealtimeSession({
     if (isMuted) {
       await session.current?.mute(false);
       setIsMuted(false);
-      logClientEvent({ type: 'unmuted' });
+      callbacksRef.current.logClientEvent({ type: 'unmuted' });
 
       // Diagnostic logging for audio track state after unmute
       setTimeout(() => {
@@ -393,7 +416,7 @@ export function useRealtimeSession({
         const peerConnection = connectionState?.peerConnection;
         const audioSender = peerConnection?.getSenders().find((s: RTCRtpSender) => s.track?.kind === 'audio');
 
-        logClientEvent({
+        callbacksRef.current.logClientEvent({
           type: 'audio_track_diagnostic',
           action: 'after_unmute',
           trackExists: !!audioSender?.track,
@@ -407,7 +430,7 @@ export function useRealtimeSession({
     } else {
       await session.current?.mute(true);
       setIsMuted(true);
-      logClientEvent({ type: 'muted' });
+      callbacksRef.current.logClientEvent({ type: 'muted' });
     }
   };
 
@@ -422,7 +445,7 @@ export function useRealtimeSession({
     setUserText('');
 
     // Log the event
-    logClientEvent({
+    callbacksRef.current.logClientEvent({
       type: 'text_message_sent',
       message: userText.trim()
     });

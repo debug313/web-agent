@@ -230,5 +230,17 @@ export function useHandleSessionHistory() {
     handleGuardrailTripped,
   });
 
+  // Keep ref synchronized with latest handler implementations (prevents stale closures)
+  // Handlers recreate on every render with fresh closures to context values
+  handlersRef.current = {
+    handleAgentToolStart,
+    handleAgentToolEnd,
+    handleHistoryUpdated,
+    handleHistoryAdded,
+    handleTranscriptionDelta,
+    handleTranscriptionCompleted,
+    handleGuardrailTripped,
+  };
+
   return handlersRef;
 }
