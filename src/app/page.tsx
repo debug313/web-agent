@@ -5,7 +5,7 @@ import {
   RealtimeOutputGuardrail,
   RealtimeItem,
 } from '@openai/agents/realtime';
-import { useState, useRef, useEffect, Suspense } from 'react';
+import { useState, useRef, useEffect, useCallback, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { App } from '@/app/components/App';
 import { supabase } from '@/lib/supabase';
@@ -427,7 +427,7 @@ function HomeContent() {
       debugLog('[AUTO-CONNECT] Triggering connect() with initialMessages:', initialMessages.length);
       connect();
     }
-  }, [shouldAutoConnect, initialMessages, isConnected, user]);  // Note: connect not in deps due to declaration order
+  }, [shouldAutoConnect, initialMessages, isConnected, user, connect]);
 
   // Chat session management helpers
   const createChatSession = async (userId: string): Promise<string> => {
@@ -451,7 +451,8 @@ function HomeContent() {
   };
 
   // Enhanced connect function with token limit checking and chat session management
-  const connect = async () => {
+  // Wrapped in useCallback to prevent recreation on every render
+  const connect = useCallback(async () => {
     debugLog('[CONNECT] Called', {
       isConnected,
       hasInitialMessages: !!initialMessages,
@@ -518,7 +519,21 @@ function HomeContent() {
       logClientEvent({ type: 'connected', chatSessionId: sessionId });
       debugLog('[CONNECT] Connected successfully');
     }
-  };
+  }, [
+    isConnected,
+    initialMessages,
+    currentChatSessionId,
+    tokenUsage,
+    saveTokenUsage,
+    history,
+    user,
+    saveChatSession,
+    originalConnect,
+    logClientEvent,
+    checkTokenLimit,
+    userUsage,
+    createChatSession
+  ]);
 
   // Title click handler (10 clicks in 3 seconds for debug button + dev panel)
   const handleTitleClick = () => {

@@ -336,6 +336,9 @@ export function useRealtimeSession({
 
     // Cleanup function to close session on unmount
     return () => {
+      // Reset flag so resume works on remount
+      initialMessagesLoadedRef.current = false;
+
       if (session.current) {
         debugLog('Cleaning up RealtimeSession on unmount');
         session.current.close();

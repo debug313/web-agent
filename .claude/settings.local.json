@@ -83,7 +83,8 @@
       "WebFetch(domain:docs.vapi.ai)",
       "WebFetch(domain:developers.telnyx.com)",
       "WebFetch(domain:docs.bland.ai)",
-      "mcp__supabase__list_extensions"
+      "mcp__supabase__list_extensions",
+      "Bash(rm:*)"
     ]
   },
   "enabledMcpjsonServers": [
