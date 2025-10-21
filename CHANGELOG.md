@@ -66,11 +66,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Reset initialMessagesLoadedRef on component unmount to ensure resume feature can re-inject messages
 - Added connect to auto-connect effect dependencies for proper dependency tracking
 - Added comprehensive debug logging to resume flow for troubleshooting
+- Added TODO comments in Stripe webhook handler to document needed error handling improvements
 
 ### Security
 - Added authentication to token usage update endpoint to prevent unauthorized token manipulation
 - Added user ID ownership verification to ensure users can only update their own token counts
 - Token save requests now require valid Supabase session token in Authorization header
+- Added authentication to chat sessions POST endpoint to prevent unauthorized session creation and updates
+- Added session ownership verification before allowing chat session updates
+- Chat session create and save operations now require valid Supabase session token in Authorization header
 
 ## [Unreleased] - 2025-10-19
 

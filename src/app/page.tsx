@@ -431,9 +431,17 @@ function HomeContent() {
 
   // Chat session management helpers
   const createChatSession = async (userId: string): Promise<string> => {
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session) {
+      throw new Error('No session available');
+    }
+
     const response = await fetch('/api/chat-sessions', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${session.access_token}`
+      },
       body: JSON.stringify({ userId })
     });
     const { id } = await response.json();
@@ -443,9 +451,18 @@ function HomeContent() {
   const saveChatSession = async (sessionId: string | null, messages: RealtimeItem[]) => {
     if (!sessionId || messages.length === 0) return;
 
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session) {
+      console.error('No session available - cannot save chat session');
+      return;
+    }
+
     await fetch('/api/chat-sessions', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${session.access_token}`
+      },
       body: JSON.stringify({ sessionId, messages })
     });
   };

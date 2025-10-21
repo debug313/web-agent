@@ -115,6 +115,9 @@ export async function POST(req: NextRequest) {
 
         if (error) {
           console.error('Failed to update user subscription status:', error);
+          // TODO 10-21-25: Return 500 status here so Stripe retries the webhook
+          // Current behavior: Returns 200 even on DB failure, causing users to pay but not get access
+          // Should be: return NextResponse.json({ error: 'Database update failed' }, { status: 500 });
         } else {
           console.log(`Subscription activated for user ${userId} (${tier} tier)`);
         }
@@ -162,6 +165,8 @@ export async function POST(req: NextRequest) {
 
         if (updateError) {
           console.error('Failed to reset user usage:', updateError);
+          // TODO 10-21-25: Return 500 status here so Stripe retries the webhook
+          // Current behavior: Returns 200 even on DB failure, causing token reset to fail silently
         } else {
           console.log(`Usage reset for customer ${customerId} after renewal (tokens cleared)`);
         }
@@ -204,6 +209,8 @@ export async function POST(req: NextRequest) {
 
         if (error) {
           console.error('Failed to update subscription changes:', error);
+          // TODO 10-21-25: Return 500 status here so Stripe retries the webhook
+          // Current behavior: Returns 200 even on DB failure, tier changes not applied
         } else {
           console.log(`Subscription updated for customer ${customerId}: ${newPriceId} (${tier} tier, ${tokensGranted} tokens)`);
         }
@@ -229,6 +236,8 @@ export async function POST(req: NextRequest) {
 
         if (error) {
           console.error('Failed to update cancelled subscription:', error);
+          // TODO 10-21-25: Return 500 status here so Stripe retries the webhook
+          // Current behavior: Returns 200 even on DB failure, user keeps premium access after cancellation
         } else {
           console.log(`Subscription cancelled for customer ${customerId}`);
         }
