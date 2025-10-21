@@ -551,22 +551,48 @@ function HomeContent() {
     });
 
     if (shouldAutoConnect && initialMessages && user) {
+      debugLog('[AUTO-CONNECT] ========== RESUME FLOW START ==========');
+      debugLog('[AUTO-CONNECT] Timestamp:', Date.now());
       setShouldAutoConnect(false);
 
       const resumeWithCleanup = async () => {
         // DEFENSIVE: If still connected, force full disconnect first
+        debugLog('[AUTO-CONNECT] Checking if already connected:', isConnected);
         if (isConnected) {
-          debugLog('[AUTO-CONNECT] Still connected - forcing disconnect before resume');
+          debugLog('[AUTO-CONNECT] DEFENSIVE DISCONNECT - Still connected, forcing disconnect before resume');
+          debugLog('[AUTO-CONNECT] Calling connect() to trigger disconnect path (isConnected=true)');
+          const startTime = Date.now();
+
           await connect(); // Disconnect (isConnected=true branch)
+
+          const disconnectTime = Date.now() - startTime;
+          debugLog('[AUTO-CONNECT] Disconnect completed in', disconnectTime, 'ms');
+          debugLog('[AUTO-CONNECT] Waiting 200ms for WebRTC cleanup...');
+
           await new Promise(resolve => setTimeout(resolve, 200)); // Wait for cleanup
+
+          debugLog('[AUTO-CONNECT] 200ms wait complete, total time since disconnect:', Date.now() - startTime, 'ms');
+        } else {
+          debugLog('[AUTO-CONNECT] Not connected, skipping defensive disconnect');
         }
 
         // Now connect fresh
-        debugLog('[AUTO-CONNECT] Connecting with initialMessages:', initialMessages.length);
+        debugLog('[AUTO-CONNECT] ========== CONNECTING FRESH SESSION ==========');
+        debugLog('[AUTO-CONNECT] Timestamp before connect:', Date.now());
+        debugLog('[AUTO-CONNECT] Connecting with initialMessages count:', initialMessages.length);
+        debugLog('[AUTO-CONNECT] isConnected state before connect:', isConnected);
+
+        const connectStartTime = Date.now();
         await connect();
+        const connectTime = Date.now() - connectStartTime;
+
+        debugLog('[AUTO-CONNECT] Connect completed in', connectTime, 'ms');
+        debugLog('[AUTO-CONNECT] ========== RESUME FLOW END ==========');
       };
 
-      resumeWithCleanup();
+      resumeWithCleanup().catch((error) => {
+        debugLog('[AUTO-CONNECT] ERROR in resumeWithCleanup:', error);
+      });
     }
   }, [shouldAutoConnect, initialMessages, isConnected, user, connect]);
 

@@ -99,41 +99,95 @@ export function useRealtimeSession({
   // Enhanced disconnect function that fully cleans up WebRTC resources
   // Stops ALL tracks (sender AND receiver) and nullifies session reference
   const forceFullDisconnect = () => {
-    if (session.current) {
-      debugLog('Force full disconnect - stopping all WebRTC tracks');
+    debugLog('========== FORCE FULL DISCONNECT START ==========');
+    debugLog('[DISCONNECT] Timestamp:', Date.now());
 
-      // Access underlying WebRTC peer connection
-      // Using any because connectionState structure isn't fully typed
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const connectionState = (session.current as any)?.connectionState;
-      const peerConnection = connectionState?.peerConnection;
-
-      if (peerConnection) {
-        // Stop ALL sender tracks (microphone input)
-        peerConnection.getSenders().forEach((sender: RTCRtpSender) => {
-          if (sender.track) {
-            debugLog('Stopping sender track:', sender.track.kind);
-            sender.track.stop();
-          }
-        });
-
-        // Stop ALL receiver tracks (speaker output) - THIS IS CRITICAL
-        // The SDK's close() doesn't do this, causing audio to continue playing
-        peerConnection.getReceivers().forEach((receiver: RTCRtpReceiver) => {
-          if (receiver.track) {
-            debugLog('Stopping receiver track:', receiver.track.kind);
-            receiver.track.stop();
-          }
-        });
-      }
-
-      // Close the session (closes transport/data channels)
-      session.current.close();
-
-      // Nullify reference to allow garbage collection
-      session.current = null;
-      debugLog('Session fully disconnected and nullified');
+    if (!session.current) {
+      debugLog('[DISCONNECT] ERROR: session.current is NULL - nothing to disconnect');
+      debugLog('========== FORCE FULL DISCONNECT END (EARLY EXIT) ==========');
+      return;
     }
+
+    debugLog('[DISCONNECT] session.current EXISTS');
+
+    // Access underlying WebRTC peer connection
+    // Using any because connectionState structure isn't fully typed
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const connectionState = (session.current as any)?.connectionState;
+    debugLog('[DISCONNECT] connectionState exists:', !!connectionState);
+
+    if (!connectionState) {
+      debugLog('[DISCONNECT] WARNING: No connectionState found on session - WebRTC may not be initialized');
+    }
+
+    const peerConnection = connectionState?.peerConnection;
+    debugLog('[DISCONNECT] peerConnection exists:', !!peerConnection);
+
+    if (peerConnection) {
+      debugLog('[DISCONNECT] peerConnection.connectionState:', peerConnection.connectionState);
+      debugLog('[DISCONNECT] peerConnection.iceConnectionState:', peerConnection.iceConnectionState);
+      debugLog('[DISCONNECT] peerConnection.signalingState:', peerConnection.signalingState);
+
+      // Stop ALL sender tracks (microphone input)
+      const senders = peerConnection.getSenders();
+      debugLog('[DISCONNECT] Found', senders.length, 'sender track(s)');
+
+      senders.forEach((sender: RTCRtpSender, index: number) => {
+        if (sender.track) {
+          debugLog(`[DISCONNECT] Sender ${index}: kind=${sender.track.kind}, readyState BEFORE=${sender.track.readyState}`);
+          try {
+            sender.track.stop();
+            debugLog(`[DISCONNECT] Sender ${index}: readyState AFTER=${sender.track.readyState}`);
+            if (sender.track.readyState !== 'ended') {
+              debugLog(`[DISCONNECT] WARNING: Sender track ${index} did not end properly!`);
+            }
+          } catch (error) {
+            debugLog(`[DISCONNECT] ERROR stopping sender track ${index}:`, error);
+          }
+        } else {
+          debugLog(`[DISCONNECT] Sender ${index}: No track attached`);
+        }
+      });
+
+      // Stop ALL receiver tracks (speaker output) - THIS IS CRITICAL
+      // The SDK's close() doesn't do this, causing audio to continue playing
+      const receivers = peerConnection.getReceivers();
+      debugLog('[DISCONNECT] Found', receivers.length, 'receiver track(s)');
+
+      receivers.forEach((receiver: RTCRtpReceiver, index: number) => {
+        if (receiver.track) {
+          debugLog(`[DISCONNECT] Receiver ${index}: kind=${receiver.track.kind}, readyState BEFORE=${receiver.track.readyState}`);
+          try {
+            receiver.track.stop();
+            debugLog(`[DISCONNECT] Receiver ${index}: readyState AFTER=${receiver.track.readyState}`);
+            if (receiver.track.readyState !== 'ended') {
+              debugLog(`[DISCONNECT] WARNING: Receiver track ${index} did not end properly!`);
+            }
+          } catch (error) {
+            debugLog(`[DISCONNECT] ERROR stopping receiver track ${index}:`, error);
+          }
+        } else {
+          debugLog(`[DISCONNECT] Receiver ${index}: No track attached`);
+        }
+      });
+    } else {
+      debugLog('[DISCONNECT] CRITICAL: peerConnection is NULL - cannot stop tracks!');
+      debugLog('[DISCONNECT] This means WebRTC connection was never established or already torn down');
+    }
+
+    // Close the session (closes transport/data channels)
+    try {
+      debugLog('[DISCONNECT] Calling session.current.close()');
+      session.current.close();
+      debugLog('[DISCONNECT] session.current.close() succeeded');
+    } catch (error) {
+      debugLog('[DISCONNECT] ERROR calling session.current.close():', error);
+    }
+
+    // Nullify reference to allow garbage collection
+    session.current = null;
+    debugLog('[DISCONNECT] session.current set to NULL');
+    debugLog('========== FORCE FULL DISCONNECT END (COMPLETE) ==========');
   };
 
   // Initialize session once on mount with all event handlers
@@ -410,29 +464,81 @@ export function useRealtimeSession({
   // Connect/disconnect function
   // Following SDK pattern: reuse same session, don't recreate on disconnect
   const connect = async () => {
+    debugLog('[CONNECT] ========== CONNECT FUNCTION CALLED ==========');
+    debugLog('[CONNECT] Timestamp:', Date.now());
+    debugLog('[CONNECT] isConnected state:', isConnected);
+    debugLog('[CONNECT] session.current exists:', !!session.current);
+
     if (isConnected) {
       // Disconnect: fully clean up WebRTC resources
+      debugLog('[CONNECT] DISCONNECT PATH - isConnected=true, calling forceFullDisconnect()');
+      const startTime = Date.now();
+
       forceFullDisconnect();
+
+      const disconnectTime = Date.now() - startTime;
+      debugLog('[CONNECT] forceFullDisconnect() completed in', disconnectTime, 'ms');
+      debugLog('[CONNECT] Setting isConnected to false');
+
       setIsConnected(false);
       callbacksRef.current.logClientEvent({ type: 'disconnected' });
+      debugLog('[CONNECT] ========== DISCONNECT COMPLETE ==========');
     } else {
       // Connect: session already exists from mount, just connect it
+      debugLog('[CONNECT] CONNECT PATH - isConnected=false, establishing connection');
+      debugLog('[CONNECT] Getting OpenAI token...');
+
+      const tokenStart = Date.now();
       const token = await getToken();
+      const tokenTime = Date.now() - tokenStart;
+
+      debugLog('[CONNECT] Token retrieved in', tokenTime, 'ms');
+      debugLog('[CONNECT] Calling session.current.connect()...');
+
+      const connectStart = Date.now();
+
       try {
         await session.current?.connect({
           apiKey: token,
         });
+
+        const connectTime = Date.now() - connectStart;
+        debugLog('[CONNECT] session.current.connect() succeeded in', connectTime, 'ms');
+        debugLog('[CONNECT] Setting isConnected to true');
+
         setIsConnected(true);
         callbacksRef.current.logServerEvent({
           type: 'connection_established',
           model: 'gpt-realtime'
         });
+
+        // Log WebRTC connection state after successful connect
+        // Using any because connectionState structure isn't fully typed
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const connectionState = (session.current as any)?.connectionState;
+        const peerConnection = connectionState?.peerConnection;
+
+        if (peerConnection) {
+          debugLog('[CONNECT] WebRTC peerConnection established');
+          debugLog('[CONNECT] peerConnection.connectionState:', peerConnection.connectionState);
+          debugLog('[CONNECT] peerConnection.iceConnectionState:', peerConnection.iceConnectionState);
+          debugLog('[CONNECT] peerConnection.signalingState:', peerConnection.signalingState);
+        } else {
+          debugLog('[CONNECT] WARNING: peerConnection not found after successful connect!');
+        }
+
+        debugLog('[CONNECT] ========== CONNECT COMPLETE ==========');
       } catch (error) {
+        const connectTime = Date.now() - connectStart;
+        debugLog('[CONNECT] session.current.connect() FAILED after', connectTime, 'ms');
+        debugLog('[CONNECT] Error:', error);
+
         console.error('Failed to connect:', error);
         callbacksRef.current.logServerEvent({
           type: 'connection_error',
           error: error instanceof Error ? error.message : String(error)
         });
+        debugLog('[CONNECT] ========== CONNECT FAILED ==========');
       }
     }
   };
