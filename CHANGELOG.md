@@ -61,11 +61,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [2025-10-21]
 
-### Fixed
-- Fixed resume chat feature causing multiple AI voices by wrapping connect function in useCallback
-- Reset initialMessagesLoadedRef on component unmount to prevent resume feature from breaking on remount
-- Added connect to auto-connect effect dependencies to ensure proper re-execution when dependencies change
-- Auto-connect now works reliably when resuming a chat session from history
+### Changed
+- Wrapped connect function in useCallback to prevent recreation on every render
+- Reset initialMessagesLoadedRef on component unmount to ensure resume feature can re-inject messages
+- Added connect to auto-connect effect dependencies for proper dependency tracking
+- Added comprehensive debug logging to resume flow for troubleshooting
 
 ### Security
 - Added authentication to token usage update endpoint to prevent unauthorized token manipulation
