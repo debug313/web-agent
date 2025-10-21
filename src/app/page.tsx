@@ -9,7 +9,7 @@ import { useState, useRef, useEffect, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { App } from '@/app/components/App';
 import { supabase } from '@/lib/supabase';
-import { initDebugMode } from '@/lib/debug';
+import { initDebugMode, debugLog } from '@/lib/debug';
 import { CameraCapture } from '@/app/components/CameraCapture';
 import { UsageLimitModal } from '@/app/components/UsageLimitModal';
 import { DevTokenPanel } from '@/app/components/DevTokenPanel';
@@ -359,12 +359,18 @@ function HomeContent() {
   // Resume session from query parameter
   useEffect(() => {
     const resumeId = searchParams.get('resume');
+    debugLog('[RESUME] Effect triggered', { resumeId, hasUser: !!user });
+
     if (resumeId && user) {
       // Fetch session data
       const fetchSession = async () => {
         try {
+          debugLog('[RESUME] Fetching session data for ID:', resumeId);
           const { data: { session: authSession } } = await supabase.auth.getSession();
-          if (!authSession) return;
+          if (!authSession) {
+            debugLog('[RESUME] No auth session, aborting');
+            return;
+          }
 
           const response = await fetch(`/api/chat-sessions/${resumeId}`, {
             headers: {
@@ -374,8 +380,13 @@ function HomeContent() {
 
           if (response.ok) {
             const data = await response.json();
+            debugLog('[RESUME] Session data loaded', {
+              messageCount: data.messages?.length || 0,
+              hasMessages: !!data.messages
+            });
             setInitialMessages(data.messages || []);
             setShouldAutoConnect(true);
+            debugLog('[RESUME] Set shouldAutoConnect=true, cleaning URL');
             // Clean URL
             router.replace('/');
             logClientEvent({
@@ -383,6 +394,8 @@ function HomeContent() {
               sessionId: resumeId,
               messageCount: data.messages?.length || 0
             });
+          } else {
+            debugLog('[RESUME] Failed to fetch session, status:', response.status);
           }
         } catch (error) {
           console.error('Failed to load session for resume:', error);
@@ -400,12 +413,21 @@ function HomeContent() {
 
   // Auto-connect after loading resume messages
   useEffect(() => {
+    debugLog('[AUTO-CONNECT DEBUG] Effect triggered', {
+      shouldAutoConnect,
+      hasInitialMessages: !!initialMessages,
+      initialMessagesLength: initialMessages?.length,
+      isConnected,
+      hasUser: !!user,
+      willAutoConnect: shouldAutoConnect && initialMessages && !isConnected && user
+    });
+
     if (shouldAutoConnect && initialMessages && !isConnected && user) {
       setShouldAutoConnect(false);
-      // Trigger connection
+      debugLog('[AUTO-CONNECT] Triggering connect() with initialMessages:', initialMessages.length);
       connect();
     }
-  }, [shouldAutoConnect, initialMessages, isConnected, user]);
+  }, [shouldAutoConnect, initialMessages, isConnected, user, connect]);
 
   // Chat session management helpers
   const createChatSession = async (userId: string): Promise<string> => {
@@ -430,8 +452,16 @@ function HomeContent() {
 
   // Enhanced connect function with token limit checking and chat session management
   const connect = async () => {
+    debugLog('[CONNECT] Called', {
+      isConnected,
+      hasInitialMessages: !!initialMessages,
+      initialMessagesLength: initialMessages?.length,
+      currentChatSessionId
+    });
+
     if (isConnected) {
       // Disconnecting - save token usage and chat history
+      debugLog('[CONNECT] Disconnecting - saving state');
       if (tokenUsage.total > 0) {
         await saveTokenUsage(tokenUsage);
       }
@@ -443,9 +473,13 @@ function HomeContent() {
 
       await originalConnect();
       logClientEvent({ type: 'disconnected' });
+      debugLog('[CONNECT] Disconnected');
     } else {
+      debugLog('[CONNECT] Connecting - checking auth and limits');
+
       // AUTH GATE 2025-10-18: Require email before connecting
       if (!user) {
+        debugLog('[CONNECT] Blocked - no user authentication');
         setShowLimitModal(true);  // Show "Sign in to use Agent Alex" modal
         logClientEvent({
           type: 'connection_blocked_auth_required',
@@ -458,6 +492,7 @@ function HomeContent() {
       const { isAtLimit } = checkTokenLimit();
 
       if (isAtLimit) {
+        debugLog('[CONNECT] Blocked - token limit reached');
         setShowLimitModal(true);
         logClientEvent({
           type: 'connection_blocked_token_limit',
@@ -473,11 +508,15 @@ function HomeContent() {
       }
 
       // Create new chat session
+      debugLog('[CONNECT] Creating new chat session');
       const sessionId = await createChatSession(user.id);
       setCurrentChatSessionId(sessionId);
+      debugLog('[CONNECT] Created session ID:', sessionId);
 
+      debugLog('[CONNECT] Calling originalConnect()');
       await originalConnect();
       logClientEvent({ type: 'connected', chatSessionId: sessionId });
+      debugLog('[CONNECT] Connected successfully');
     }
   };
 
