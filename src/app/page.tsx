@@ -351,97 +351,6 @@ function HomeContent() {
     // getUserTokenLimit,
   });
 
-  // Initialize debug mode from URL parameter
-  useEffect(() => {
-    initDebugMode();
-  }, []);
-
-  // Resume session from query parameter
-  useEffect(() => {
-    const resumeId = searchParams.get('resume');
-    debugLog('[RESUME] Effect triggered', { resumeId, hasUser: !!user });
-
-    if (resumeId && user) {
-      // Fetch session data
-      const fetchSession = async () => {
-        try {
-          debugLog('[RESUME] Fetching session data for ID:', resumeId);
-          const { data: { session: authSession } } = await supabase.auth.getSession();
-          if (!authSession) {
-            debugLog('[RESUME] No auth session, aborting');
-            return;
-          }
-
-          const response = await fetch(`/api/chat-sessions/${resumeId}`, {
-            headers: {
-              'Authorization': `Bearer ${authSession.access_token}`
-            }
-          });
-
-          if (response.ok) {
-            const data = await response.json();
-            debugLog('[RESUME] Session data loaded', {
-              messageCount: data.messages?.length || 0,
-              hasMessages: !!data.messages
-            });
-            setInitialMessages(data.messages || []);
-            setShouldAutoConnect(true);
-            debugLog('[RESUME] Set shouldAutoConnect=true, cleaning URL');
-            // Clean URL
-            router.replace('/');
-            logClientEvent({
-              type: 'resume_session_loaded',
-              sessionId: resumeId,
-              messageCount: data.messages?.length || 0
-            });
-          } else {
-            debugLog('[RESUME] Failed to fetch session, status:', response.status);
-          }
-        } catch (error) {
-          console.error('Failed to load session for resume:', error);
-          logClientEvent({
-            type: 'resume_session_failed',
-            sessionId: resumeId,
-            error: error instanceof Error ? error.message : String(error)
-          });
-        }
-      };
-
-      fetchSession();
-    }
-  }, [searchParams, user, router, logClientEvent]);
-
-  // Auto-connect after loading resume messages
-  useEffect(() => {
-    debugLog('[AUTO-CONNECT DEBUG] Effect triggered', {
-      shouldAutoConnect,
-      hasInitialMessages: !!initialMessages,
-      initialMessagesLength: initialMessages?.length,
-      isConnected,
-      hasUser: !!user,
-      willAutoConnect: shouldAutoConnect && initialMessages && user
-    });
-
-    if (shouldAutoConnect && initialMessages && user) {
-      setShouldAutoConnect(false);
-
-      const resumeWithCleanup = async () => {
-        // DEFENSIVE: If still connected, force full disconnect first
-        if (isConnected) {
-          debugLog('[AUTO-CONNECT] Still connected - forcing disconnect before resume');
-          await connect(); // Disconnect (isConnected=true branch)
-          await new Promise(resolve => setTimeout(resolve, 200)); // Wait for cleanup
-        }
-
-        // Now connect fresh
-        debugLog('[AUTO-CONNECT] Connecting with initialMessages:', initialMessages.length);
-        await connect();
-      };
-
-      resumeWithCleanup();
-    }
-  }, [shouldAutoConnect, initialMessages, isConnected, user, connect]);
-
   // Chat session management helpers
   const createChatSession = async (userId: string): Promise<string> => {
     const { data: { session } } = await supabase.auth.getSession();
@@ -564,6 +473,97 @@ function HomeContent() {
     userUsage,
     createChatSession
   ]);
+
+  // Initialize debug mode from URL parameter
+  useEffect(() => {
+    initDebugMode();
+  }, []);
+
+  // Resume session from query parameter
+  useEffect(() => {
+    const resumeId = searchParams.get('resume');
+    debugLog('[RESUME] Effect triggered', { resumeId, hasUser: !!user });
+
+    if (resumeId && user) {
+      // Fetch session data
+      const fetchSession = async () => {
+        try {
+          debugLog('[RESUME] Fetching session data for ID:', resumeId);
+          const { data: { session: authSession } } = await supabase.auth.getSession();
+          if (!authSession) {
+            debugLog('[RESUME] No auth session, aborting');
+            return;
+          }
+
+          const response = await fetch(`/api/chat-sessions/${resumeId}`, {
+            headers: {
+              'Authorization': `Bearer ${authSession.access_token}`
+            }
+          });
+
+          if (response.ok) {
+            const data = await response.json();
+            debugLog('[RESUME] Session data loaded', {
+              messageCount: data.messages?.length || 0,
+              hasMessages: !!data.messages
+            });
+            setInitialMessages(data.messages || []);
+            setShouldAutoConnect(true);
+            debugLog('[RESUME] Set shouldAutoConnect=true, cleaning URL');
+            // Clean URL
+            router.replace('/');
+            logClientEvent({
+              type: 'resume_session_loaded',
+              sessionId: resumeId,
+              messageCount: data.messages?.length || 0
+            });
+          } else {
+            debugLog('[RESUME] Failed to fetch session, status:', response.status);
+          }
+        } catch (error) {
+          console.error('Failed to load session for resume:', error);
+          logClientEvent({
+            type: 'resume_session_failed',
+            sessionId: resumeId,
+            error: error instanceof Error ? error.message : String(error)
+          });
+        }
+      };
+
+      fetchSession();
+    }
+  }, [searchParams, user, router, logClientEvent]);
+
+  // Auto-connect after loading resume messages
+  useEffect(() => {
+    debugLog('[AUTO-CONNECT DEBUG] Effect triggered', {
+      shouldAutoConnect,
+      hasInitialMessages: !!initialMessages,
+      initialMessagesLength: initialMessages?.length,
+      isConnected,
+      hasUser: !!user,
+      willAutoConnect: shouldAutoConnect && initialMessages && user
+    });
+
+    if (shouldAutoConnect && initialMessages && user) {
+      setShouldAutoConnect(false);
+
+      const resumeWithCleanup = async () => {
+        // DEFENSIVE: If still connected, force full disconnect first
+        if (isConnected) {
+          debugLog('[AUTO-CONNECT] Still connected - forcing disconnect before resume');
+          await connect(); // Disconnect (isConnected=true branch)
+          await new Promise(resolve => setTimeout(resolve, 200)); // Wait for cleanup
+        }
+
+        // Now connect fresh
+        debugLog('[AUTO-CONNECT] Connecting with initialMessages:', initialMessages.length);
+        await connect();
+      };
+
+      resumeWithCleanup();
+    }
+  }, [shouldAutoConnect, initialMessages, isConnected, user, connect]);
 
   // Title click handler (10 clicks in 3 seconds for debug button + dev panel)
   const handleTitleClick = () => {

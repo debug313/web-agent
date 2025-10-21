@@ -62,6 +62,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [2025-10-21]
 
 ### Changed
+- Reorganized page.tsx code structure to declare connect function before auto-connect effect for proper dependency tracking and React best practices
 - Wrapped connect function in useCallback to prevent recreation on every render
 - Reset initialMessagesLoadedRef on component unmount to ensure resume feature can re-inject messages
 - Added connect to auto-connect effect dependencies for proper dependency tracking
