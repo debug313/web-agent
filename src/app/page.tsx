@@ -356,7 +356,8 @@ function HomeContent() {
   });
 
   // Chat session management helpers
-  const createChatSession = async (userId: string): Promise<string> => {
+  // Memoized to prevent connect function from recreating on every render
+  const createChatSession = useCallback(async (userId: string): Promise<string> => {
     const { data: { session } } = await supabase.auth.getSession();
     if (!session) {
       throw new Error('No session available');
@@ -372,9 +373,9 @@ function HomeContent() {
     });
     const { id } = await response.json();
     return id;
-  };
+  }, []); // Empty deps - pure function, only uses parameters and stable imports
 
-  const saveChatSession = async (sessionId: string | null, messages: RealtimeItem[]) => {
+  const saveChatSession = useCallback(async (sessionId: string | null, messages: RealtimeItem[]) => {
     if (!sessionId || messages.length === 0) return;
 
     const { data: { session } } = await supabase.auth.getSession();
@@ -391,7 +392,7 @@ function HomeContent() {
       },
       body: JSON.stringify({ sessionId, messages })
     });
-  };
+  }, []); // Empty deps - pure function, only uses parameters and stable imports
 
   // Enhanced connect function with token limit checking and chat session management
   // Wrapped in useCallback to prevent recreation on every render

@@ -83,6 +83,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fixed stale callback closures in useRealtimeSession by consolidating all mutable callbacks into single ref
 - Fixed stale handler closures in useHandleSessionHistory by synchronizing ref with fresh handlers on every render
 - Session event handlers now always use latest callback implementations from parent components
+- Fixed unstable function references in page.tsx by memoizing createChatSession and saveChatSession helpers
+- Connect function no longer recreates on every render due to helper function identity changes
+- Eliminated performance overhead from unnecessary function recreation and dependency comparisons
 
 ### Security
 - Added authentication to token usage update endpoint to prevent unauthorized token manipulation
