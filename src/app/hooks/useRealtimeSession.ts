@@ -96,6 +96,46 @@ export function useRealtimeSession({
   // Track whether initial messages have been loaded (for resume feature)
   const initialMessagesLoadedRef = useRef(false);
 
+  // Enhanced disconnect function that fully cleans up WebRTC resources
+  // Stops ALL tracks (sender AND receiver) and nullifies session reference
+  const forceFullDisconnect = () => {
+    if (session.current) {
+      debugLog('Force full disconnect - stopping all WebRTC tracks');
+
+      // Access underlying WebRTC peer connection
+      // Using any because connectionState structure isn't fully typed
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const connectionState = (session.current as any)?.connectionState;
+      const peerConnection = connectionState?.peerConnection;
+
+      if (peerConnection) {
+        // Stop ALL sender tracks (microphone input)
+        peerConnection.getSenders().forEach((sender: RTCRtpSender) => {
+          if (sender.track) {
+            debugLog('Stopping sender track:', sender.track.kind);
+            sender.track.stop();
+          }
+        });
+
+        // Stop ALL receiver tracks (speaker output) - THIS IS CRITICAL
+        // The SDK's close() doesn't do this, causing audio to continue playing
+        peerConnection.getReceivers().forEach((receiver: RTCRtpReceiver) => {
+          if (receiver.track) {
+            debugLog('Stopping receiver track:', receiver.track.kind);
+            receiver.track.stop();
+          }
+        });
+      }
+
+      // Close the session (closes transport/data channels)
+      session.current.close();
+
+      // Nullify reference to allow garbage collection
+      session.current = null;
+      debugLog('Session fully disconnected and nullified');
+    }
+  };
+
   // Initialize session once on mount with all event handlers
   // Following OpenAI SDK pattern: create session once, reuse across connect/disconnect cycles
   useEffect(() => {
@@ -255,9 +295,8 @@ export function useRealtimeSession({
 
         if (updated.total >= tokenLimit) {
           // Disconnect and show modal
-          // Note: Keep session alive for reconnection after upgrade
           setTimeout(() => {
-            session.current?.close();
+            forceFullDisconnect();
             setIsConnected(false);
             if (callbacksRef.current.onLimitReached) {
               callbacksRef.current.onLimitReached();
@@ -362,11 +401,9 @@ export function useRealtimeSession({
       // Reset flag so resume works on remount
       initialMessagesLoadedRef.current = false;
 
-      if (session.current) {
-        debugLog('Cleaning up RealtimeSession on unmount');
-        session.current.close();
-        session.current = null;
-      }
+      // Use enhanced cleanup to stop all WebRTC tracks
+      debugLog('Cleaning up RealtimeSession on unmount');
+      forceFullDisconnect();
     };
   }, []);  // Empty dependencies - session created once on mount, handlers never re-registered
 
@@ -374,8 +411,8 @@ export function useRealtimeSession({
   // Following SDK pattern: reuse same session, don't recreate on disconnect
   const connect = async () => {
     if (isConnected) {
-      // Disconnect: close connection but keep session alive for reconnection
-      await session.current?.close();
+      // Disconnect: fully clean up WebRTC resources
+      forceFullDisconnect();
       setIsConnected(false);
       callbacksRef.current.logClientEvent({ type: 'disconnected' });
     } else {

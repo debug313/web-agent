@@ -76,6 +76,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added guidance for AI to ask user for location when query needs it but user didn't provide
 
 ### Fixed
+- Fixed multiple AI voices bug when resuming chat sessions by implementing enhanced WebRTC cleanup
+- Added forceFullDisconnect function that stops ALL WebRTC tracks (both sender and receiver, not just sender)
+- Session references now properly nullified after disconnect to prevent stale connections
+- Resume flow now fully cleans up old session before creating new connection
 - Fixed stale callback closures in useRealtimeSession by consolidating all mutable callbacks into single ref
 - Fixed stale handler closures in useHandleSessionHistory by synchronizing ref with fresh handlers on every render
 - Session event handlers now always use latest callback implementations from parent components
