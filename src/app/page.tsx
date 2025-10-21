@@ -427,7 +427,7 @@ function HomeContent() {
       debugLog('[AUTO-CONNECT] Triggering connect() with initialMessages:', initialMessages.length);
       connect();
     }
-  }, [shouldAutoConnect, initialMessages, isConnected, user, connect]);
+  }, [shouldAutoConnect, initialMessages, isConnected, user]);  // Note: connect not in deps due to declaration order
 
   // Chat session management helpers
   const createChatSession = async (userId: string): Promise<string> => {
