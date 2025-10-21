@@ -419,13 +419,26 @@ function HomeContent() {
       initialMessagesLength: initialMessages?.length,
       isConnected,
       hasUser: !!user,
-      willAutoConnect: shouldAutoConnect && initialMessages && !isConnected && user
+      willAutoConnect: shouldAutoConnect && initialMessages && user
     });
 
-    if (shouldAutoConnect && initialMessages && !isConnected && user) {
+    if (shouldAutoConnect && initialMessages && user) {
       setShouldAutoConnect(false);
-      debugLog('[AUTO-CONNECT] Triggering connect() with initialMessages:', initialMessages.length);
-      connect();
+
+      const resumeWithCleanup = async () => {
+        // DEFENSIVE: If still connected, force full disconnect first
+        if (isConnected) {
+          debugLog('[AUTO-CONNECT] Still connected - forcing disconnect before resume');
+          await connect(); // Disconnect (isConnected=true branch)
+          await new Promise(resolve => setTimeout(resolve, 200)); // Wait for cleanup
+        }
+
+        // Now connect fresh
+        debugLog('[AUTO-CONNECT] Connecting with initialMessages:', initialMessages.length);
+        await connect();
+      };
+
+      resumeWithCleanup();
     }
   }, [shouldAutoConnect, initialMessages, isConnected, user, connect]);
 

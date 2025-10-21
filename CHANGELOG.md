@@ -66,6 +66,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Reset initialMessagesLoadedRef on component unmount to ensure resume feature can re-inject messages
 - Added connect to auto-connect effect dependencies for proper dependency tracking
 - Added comprehensive debug logging to resume flow for troubleshooting
+- Added defensive disconnect in auto-connect flow to ensure old session fully closes before new connection
+- Auto-connect now waits 200ms after disconnect to allow WebRTC cleanup to complete
 - Added TODO comments in Stripe webhook handler to document needed error handling improvements
 
 ### Security
