@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 // LEGACY 10-4-25: Removed getUserTokenLimit import - now using database total_tokens_granted
 import { USAGE_CONFIG } from '@/lib/config';
 import { debugLog } from '@/lib/debug';
+import { supabase } from '@/lib/supabase';
 import type { User } from '@supabase/supabase-js';
 import type { UserUsage } from '@/lib/supabase';
 
@@ -114,6 +115,14 @@ export function useTokenTracking({ user, userUsage, userRef }: UseTokenTrackingP
     }
 
     try {
+      // Get session token for authentication
+      const { data: { session } } = await supabase.auth.getSession();
+
+      if (!session) {
+        console.error('No session available - cannot save token usage');
+        return;
+      }
+
       const payload = {
         userId: currentUser.id,
         tokenUsage: usage,
@@ -126,6 +135,7 @@ export function useTokenTracking({ user, userUsage, userRef }: UseTokenTrackingP
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
+          'Authorization': `Bearer ${session.access_token}`,
         },
         body: JSON.stringify(payload),
       });

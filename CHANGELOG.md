@@ -59,6 +59,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2025-10-21]
+
+### Security
+- Added authentication to token usage update endpoint to prevent unauthorized token manipulation
+- Added user ID ownership verification to ensure users can only update their own token counts
+- Token save requests now require valid Supabase session token in Authorization header
+
 ## [Unreleased] - 2025-10-19
 
 ### Added
