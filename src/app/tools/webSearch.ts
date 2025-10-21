@@ -10,8 +10,8 @@ import type { SearchResponse } from '@/lib/search/types';
 // Schema for webSearch tool parameters
 const webSearchSchema = z.object({
   query: z.string().describe('What to search for (e.g., "current weather", "pizza restaurants", "latest news", "auto repair shops")'),
-  location: z.string().nullable().describe('Location context (e.g., "San Francisco", "Rockwall Texas", "downtown")'),
-  maxResults: z.number().min(1).max(10).nullable().describe('Maximum number of results to return (1-10, default 5)')
+  location: z.string().optional().nullable().describe('Location context (e.g., "San Francisco", "Rockwall Texas", "downtown"). Optional - omit for global queries.'),
+  maxResults: z.number().min(1).max(10).optional().nullable().describe('Maximum number of results to return (1-10, default 5)')
 });
 
 // Type inference from Zod schema

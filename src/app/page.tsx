@@ -85,7 +85,11 @@ Before calling any tool, say a brief line to mask latency. Then call the tool im
 - User asks about weather, current conditions, or forecasts
 - User asks factual questions requiring current/real-time information
 - User asks about news, events, or recent happenings
-- Include location parameter when user mentions a place (e.g., "near me", "in Boston", "Rockwall Texas")
+
+**Location parameter:**
+- INCLUDE location when: User mentions a place ("in Boston", "near me", "Rockwall Texas") OR query needs location context (weather, local businesses)
+- OMIT location when: Global queries (news, facts, general information that isn't location-specific)
+- If query needs location but user didn't provide one: Ask the user for their location first
 
 **Preamble:** "Let me look that up", "One moment while I search", "I'll find that for you"
 

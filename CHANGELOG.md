@@ -70,6 +70,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added defensive disconnect in auto-connect flow to ensure old session fully closes before new connection
 - Auto-connect now waits 200ms after disconnect to allow WebRTC cleanup to complete
 - Added TODO comments in Stripe webhook handler to document needed error handling improvements
+- Made location parameter optional in webSearch tool schema to allow omitting for global queries
+- Made maxResults parameter optional in webSearch tool schema
+- Updated webSearch agent instructions to clarify when to include vs omit location parameter
+- Added guidance for AI to ask user for location when query needs it but user didn't provide
 
 ### Security
 - Added authentication to token usage update endpoint to prevent unauthorized token manipulation
