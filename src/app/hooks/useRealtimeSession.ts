@@ -187,9 +187,10 @@ export function useRealtimeSession({
       debugLog('[DISCONNECT] ERROR calling session.current.close():', error);
     }
 
-    // Nullify reference to allow garbage collection
-    session.current = null;
-    debugLog('[DISCONNECT] session.current set to NULL');
+    // DO NOT nullify session here - it should persist across connect/disconnect cycles
+    // Per OpenAI SDK pattern: session object and event handlers persist, only WebRTC connection closes
+    // Session will only be nullified on component unmount (see cleanup function)
+    debugLog('[DISCONNECT] session.current.close() complete - session object persists for reconnection');
     debugLog('========== FORCE FULL DISCONNECT END (COMPLETE) ==========');
   };
 
@@ -461,6 +462,11 @@ export function useRealtimeSession({
       // Use enhanced cleanup to stop all WebRTC tracks
       debugLog('Cleaning up RealtimeSession on unmount');
       forceFullDisconnect();
+
+      // Nullify session reference on unmount for garbage collection
+      // This is the ONLY place where session should be nullified
+      session.current = null;
+      debugLog('Session nullified on unmount - component cleanup complete');
     };
   }, []);  // Empty dependencies - session created once on mount, handlers never re-registered
 

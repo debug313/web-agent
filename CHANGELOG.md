@@ -86,6 +86,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added function reference change tracking for originalConnect and connect wrapper functions
 - Enhanced connection lock with blocking logic and warning messages for duplicate connection attempts
 - Connect function now logs isConnectingRef state and acquisition/release of connection lock
+- Changed session lifecycle to preserve session object across disconnect/reconnect cycles instead of nullifying on each disconnect
+- Session object now only nullified on component unmount to allow reconnection after disconnect
+- RealtimeSession.close() now keeps session object intact for potential reconnection per SDK pattern
 
 ### Fixed
 - Fixed stale callback closures in useRealtimeSession by consolidating all mutable callbacks into single ref
