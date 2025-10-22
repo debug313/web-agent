@@ -145,7 +145,7 @@ export function App({
         )}
 
         {/* Messages Area - Fixed when disconnected, scrollable when connected */}
-        <main className={`flex-1 px-4 pb-6 ${isConnected ? 'overflow-y-auto' : 'overflow-hidden'}`}>
+        <main className={`flex-1 min-h-0 px-4 pb-6 ${isConnected ? 'overflow-y-auto' : 'overflow-hidden'}`}>
           <div className="max-w-3xl mx-auto">
             {/* Spacer to prevent content from going under orb */}
             {isConnected && <div className="h-40" />}
