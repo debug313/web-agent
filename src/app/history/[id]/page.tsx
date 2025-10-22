@@ -63,38 +63,40 @@ export default function ChatSessionDetailPage() {
   const messages = Array.isArray(session.messages) ? session.messages : [];
 
   return (
-    <div className="min-h-screen bg-black text-[#ececec] p-4">
-      <div className="max-w-4xl mx-auto">
-        <div className="flex items-center justify-between mb-6">
-          <div>
-            <h1 className="text-2xl font-semibold">Chat Session</h1>
-            <p className="text-sm text-[#a0a0a0] mt-1">
-              {new Date(session.created_at).toLocaleString()}
-            </p>
+    <div className="fixed inset-0 bg-black text-[#ececec] flex flex-col">
+      <div className="flex-1 min-h-0 overflow-y-auto p-4">
+        <div className="max-w-4xl mx-auto">
+          <div className="flex items-center justify-between mb-6">
+            <div>
+              <h1 className="text-2xl font-semibold">Chat Session</h1>
+              <p className="text-sm text-[#a0a0a0] mt-1">
+                {new Date(session.created_at).toLocaleString()}
+              </p>
+            </div>
+            <div className="flex gap-3">
+              <button
+                onClick={() => router.push(`/?resume=${id}`)}
+                className="px-4 py-2 bg-[#8B5CF6] hover:bg-[#7C3AED] rounded-lg transition-colors"
+              >
+                Resume Chat
+              </button>
+              <button
+                onClick={() => router.push('/history')}
+                className="px-4 py-2 bg-[#2f2f2f] hover:bg-[#3a3a3a] rounded-lg transition-colors"
+              >
+                Back to History
+              </button>
+            </div>
           </div>
-          <div className="flex gap-3">
-            <button
-              onClick={() => router.push(`/?resume=${id}`)}
-              className="px-4 py-2 bg-[#8B5CF6] hover:bg-[#7C3AED] rounded-lg transition-colors"
-            >
-              Resume Chat
-            </button>
-            <button
-              onClick={() => router.push('/history')}
-              className="px-4 py-2 bg-[#2f2f2f] hover:bg-[#3a3a3a] rounded-lg transition-colors"
-            >
-              Back to History
-            </button>
-          </div>
-        </div>
 
-        {messages.length === 0 ? (
-          <div className="text-center py-12 text-[#a0a0a0]">
-            No messages in this session.
-          </div>
-        ) : (
-          <History history={messages as RealtimeItem[]} events={[]} />
-        )}
+          {messages.length === 0 ? (
+            <div className="text-center py-12 text-[#a0a0a0]">
+              No messages in this session.
+            </div>
+          ) : (
+            <History history={messages as RealtimeItem[]} events={[]} />
+          )}
+        </div>
       </div>
     </div>
   );

@@ -72,6 +72,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Chat history now displays immediately when resuming a conversation instead of starting empty
 - Previous messages are now injected into session right after connection succeeds rather than in reactive event handler
 - Removed faulty history_updated event handler that prevented message injection due to timing issues
+- Fixed chat history detail page to be scrollable when viewing long conversations
 
 ## [2025-10-21]
 
