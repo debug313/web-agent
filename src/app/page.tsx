@@ -567,8 +567,7 @@ function HomeContent() {
       initialMessagesLength: initialMessages?.length,
       isConnected,
       hasUser: !!user,
-      willAutoConnect: shouldAutoConnect && initialMessages && user,
-      connectFunctionRef: connect ? 'defined' : 'undefined'
+      willAutoConnect: shouldAutoConnect && initialMessages && user
     });
 
     if (shouldAutoConnect && initialMessages && user) {
