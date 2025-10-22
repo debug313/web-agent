@@ -60,7 +60,8 @@ export function useRealtimeSession({
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     useState<OutputGuardrailTripwireTriggered<any> | null>(null);
   const [events, setEvents] = useState<TransportEvent[]>([]);
-  const [history, setHistory] = useState<RealtimeItem[]>([]);
+  // Initialize history with previous messages for resume feature (displays immediately in UI)
+  const [history, setHistory] = useState<RealtimeItem[]>(initialMessages || []);
   const [mcpTools, setMcpTools] = useState<string[]>([]);
   const [userText, setUserText] = useState<string>('');
 
@@ -396,24 +397,6 @@ export function useRealtimeSession({
       if (Array.isArray(history)) {
         history.forEach(item => callbacksRef.current.logHistoryItem(item));
       }
-
-      // Inject initial messages for resume feature (only once after connection)
-      if (history.length === 0 && !initialMessagesLoadedRef.current && initialMessages && initialMessages.length > 0) {
-        initialMessagesLoadedRef.current = true;
-        debugLog(`Resuming session with ${initialMessages.length} previous messages`);
-
-        // Filter to only message items (SDK ignores function_call items)
-        const messagesOnly = initialMessages.filter(item => item.type === 'message');
-
-        if (messagesOnly.length > 0) {
-          session.current?.updateHistory(messagesOnly);
-          callbacksRef.current.logClientEvent({
-            type: 'session_resumed',
-            messageCount: messagesOnly.length,
-            totalItems: initialMessages.length
-          });
-        }
-      }
     });
 
     // Wire up additional session history handlers
@@ -531,6 +514,26 @@ export function useRealtimeSession({
 
         const connectTime = Date.now() - connectStart;
         debugLog('[CONNECT] session.current.connect() succeeded in', connectTime, 'ms');
+
+        // Inject initial messages for resume feature (only once after connection)
+        if (initialMessages && initialMessages.length > 0 && !initialMessagesLoadedRef.current) {
+          initialMessagesLoadedRef.current = true;
+          debugLog(`[CONNECT] Injecting ${initialMessages.length} previous messages for context`);
+
+          // Filter to only message items (SDK ignores function_call items for context)
+          const messagesOnly = initialMessages.filter(item => item.type === 'message');
+
+          if (messagesOnly.length > 0) {
+            session.current?.updateHistory(messagesOnly);
+            debugLog('[CONNECT] Successfully injected', messagesOnly.length, 'messages into session context');
+            callbacksRef.current.logClientEvent({
+              type: 'session_resumed',
+              messageCount: messagesOnly.length,
+              totalItems: initialMessages.length
+            });
+          }
+        }
+
         debugLog('[CONNECT] Setting isConnected to true');
 
         setIsConnected(true);
@@ -575,7 +578,7 @@ export function useRealtimeSession({
         debugLog('[CONNECT] ========== CONNECT FAILED ==========');
       }
     }
-  }, [isConnected]); // Only depends on isConnected state
+  }, [isConnected, initialMessages]); // Depends on isConnected state and initialMessages for resume feature
 
   // Mute/unmute function
   const toggleMute = async () => {
