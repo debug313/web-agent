@@ -59,6 +59,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2025-10-22]
+
+### Added
+- Google OAuth sign-in option in authentication modal as alternative to magic link email authentication
+- Continue with Google button with official Google branding in sign-in flow
+- Users can now choose between Google OAuth or email magic link for authentication
+- Both authentication methods create identical user sessions and maintain same functionality
+
 ## [2025-10-21]
 
 ### Changed
