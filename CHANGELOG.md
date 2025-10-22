@@ -78,13 +78,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added timing and state tracking to auto-connect defensive disconnect flow
 - Added WebRTC connection state logging after successful connections
 - Created comprehensive debugging report document (MULTIPLE_VOICES_DEBUGGING_REPORT.md)
-
-### In Progress
-- Multiple AI voices bug when resuming chat sessions - under investigation with enhanced logging
-- Added forceFullDisconnect function that stops ALL WebRTC tracks (both sender and receiver, not just sender)
-- Session references now properly nullified after disconnect to prevent stale connections
-- Resume flow now fully cleans up old session before creating new connection
-- Issue persists despite fixes - comprehensive logging added to identify root cause
+- Added connection lock mechanism using isConnectingRef to prevent concurrent connection attempts
+- Memoized connect function in useRealtimeSession with useCallback to ensure stable reference across renders
+- Memoized all callback functions in useTokenTracking (saveTokenUsage, updateTokenUsage, checkTokenLimit) to prevent recreation
+- Memoized all event logging functions in EventContext (logClientEvent, logServerEvent, logHistoryItem) to prevent recreation
+- Added unique effect IDs to auto-connect debug logging to track concurrent executions
+- Added function reference change tracking for originalConnect and connect wrapper functions
+- Enhanced connection lock with blocking logic and warning messages for duplicate connection attempts
+- Connect function now logs isConnectingRef state and acquisition/release of connection lock
 
 ### Fixed
 - Fixed stale callback closures in useRealtimeSession by consolidating all mutable callbacks into single ref

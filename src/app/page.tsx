@@ -397,7 +397,8 @@ function HomeContent() {
   // Enhanced connect function with token limit checking and chat session management
   // Wrapped in useCallback to prevent recreation on every render
   const connect = useCallback(async () => {
-    debugLog('[CONNECT] Called', {
+    const callId = Math.random().toString(36).substring(7);
+    debugLog(`[PAGE-CONNECT-${callId}] Called`, {
       isConnected,
       hasInitialMessages: !!initialMessages,
       initialMessagesLength: initialMessages?.length,
@@ -479,6 +480,24 @@ function HomeContent() {
     createChatSession
   ]);
 
+  // Track when originalConnect function reference changes (for debugging)
+  useEffect(() => {
+    const ref = Math.random().toString(36).substring(7);
+    debugLog(`[ORIGINAL-CONNECT-REF-${ref}] originalConnect function reference changed/created`);
+    return () => {
+      debugLog(`[ORIGINAL-CONNECT-REF-${ref}] originalConnect function reference cleanup`);
+    };
+  }, [originalConnect]);
+
+  // Track when connect function reference changes (for debugging)
+  useEffect(() => {
+    const connectRef = Math.random().toString(36).substring(7);
+    debugLog(`[CONNECT-REF-${connectRef}] connect function reference changed/created`);
+    return () => {
+      debugLog(`[CONNECT-REF-${connectRef}] connect function reference cleanup`);
+    };
+  }, [connect]);
+
   // Initialize debug mode from URL parameter
   useEffect(() => {
     initDebugMode();
@@ -541,59 +560,71 @@ function HomeContent() {
 
   // Auto-connect after loading resume messages
   useEffect(() => {
-    debugLog('[AUTO-CONNECT DEBUG] Effect triggered', {
+    const effectId = Math.random().toString(36).substring(7);
+    debugLog(`[AUTO-CONNECT-${effectId}] Effect triggered`, {
       shouldAutoConnect,
       hasInitialMessages: !!initialMessages,
       initialMessagesLength: initialMessages?.length,
       isConnected,
       hasUser: !!user,
-      willAutoConnect: shouldAutoConnect && initialMessages && user
+      willAutoConnect: shouldAutoConnect && initialMessages && user,
+      connectFunctionRef: connect ? 'defined' : 'undefined'
     });
 
     if (shouldAutoConnect && initialMessages && user) {
-      debugLog('[AUTO-CONNECT] ========== RESUME FLOW START ==========');
-      debugLog('[AUTO-CONNECT] Timestamp:', Date.now());
+      debugLog(`[AUTO-CONNECT-${effectId}] ========== RESUME FLOW START ==========`);
+      debugLog(`[AUTO-CONNECT-${effectId}] Timestamp:`, Date.now());
       setShouldAutoConnect(false);
+      debugLog(`[AUTO-CONNECT-${effectId}] Set shouldAutoConnect=false to prevent re-trigger`);
 
       const resumeWithCleanup = async () => {
+        debugLog(`[AUTO-CONNECT-${effectId}] resumeWithCleanup function started`);
+
         // DEFENSIVE: If still connected, force full disconnect first
-        debugLog('[AUTO-CONNECT] Checking if already connected:', isConnected);
+        debugLog(`[AUTO-CONNECT-${effectId}] Checking if already connected:`, isConnected);
         if (isConnected) {
-          debugLog('[AUTO-CONNECT] DEFENSIVE DISCONNECT - Still connected, forcing disconnect before resume');
-          debugLog('[AUTO-CONNECT] Calling connect() to trigger disconnect path (isConnected=true)');
+          debugLog(`[AUTO-CONNECT-${effectId}] DEFENSIVE DISCONNECT - Still connected, forcing disconnect before resume`);
+          debugLog(`[AUTO-CONNECT-${effectId}] Calling connect() to trigger disconnect path (isConnected=true)`);
           const startTime = Date.now();
 
           await connect(); // Disconnect (isConnected=true branch)
 
           const disconnectTime = Date.now() - startTime;
-          debugLog('[AUTO-CONNECT] Disconnect completed in', disconnectTime, 'ms');
-          debugLog('[AUTO-CONNECT] Waiting 200ms for WebRTC cleanup...');
+          debugLog(`[AUTO-CONNECT-${effectId}] Disconnect completed in`, disconnectTime, 'ms');
+          debugLog(`[AUTO-CONNECT-${effectId}] Waiting 200ms for WebRTC cleanup...`);
 
           await new Promise(resolve => setTimeout(resolve, 200)); // Wait for cleanup
 
-          debugLog('[AUTO-CONNECT] 200ms wait complete, total time since disconnect:', Date.now() - startTime, 'ms');
+          debugLog(`[AUTO-CONNECT-${effectId}] 200ms wait complete, total time since disconnect:`, Date.now() - startTime, 'ms');
         } else {
-          debugLog('[AUTO-CONNECT] Not connected, skipping defensive disconnect');
+          debugLog(`[AUTO-CONNECT-${effectId}] Not connected, skipping defensive disconnect`);
         }
 
         // Now connect fresh
-        debugLog('[AUTO-CONNECT] ========== CONNECTING FRESH SESSION ==========');
-        debugLog('[AUTO-CONNECT] Timestamp before connect:', Date.now());
-        debugLog('[AUTO-CONNECT] Connecting with initialMessages count:', initialMessages.length);
-        debugLog('[AUTO-CONNECT] isConnected state before connect:', isConnected);
+        debugLog(`[AUTO-CONNECT-${effectId}] ========== CONNECTING FRESH SESSION ==========`);
+        debugLog(`[AUTO-CONNECT-${effectId}] Timestamp before connect:`, Date.now());
+        debugLog(`[AUTO-CONNECT-${effectId}] Connecting with initialMessages count:`, initialMessages.length);
+        debugLog(`[AUTO-CONNECT-${effectId}] isConnected state before connect:`, isConnected);
 
         const connectStartTime = Date.now();
         await connect();
         const connectTime = Date.now() - connectStartTime;
 
-        debugLog('[AUTO-CONNECT] Connect completed in', connectTime, 'ms');
-        debugLog('[AUTO-CONNECT] ========== RESUME FLOW END ==========');
+        debugLog(`[AUTO-CONNECT-${effectId}] Connect completed in`, connectTime, 'ms');
+        debugLog(`[AUTO-CONNECT-${effectId}] ========== RESUME FLOW END ==========`);
       };
 
+      debugLog(`[AUTO-CONNECT-${effectId}] Starting resumeWithCleanup async function`);
       resumeWithCleanup().catch((error) => {
-        debugLog('[AUTO-CONNECT] ERROR in resumeWithCleanup:', error);
+        debugLog(`[AUTO-CONNECT-${effectId}] ERROR in resumeWithCleanup:`, error);
       });
+    } else {
+      debugLog(`[AUTO-CONNECT-${effectId}] Conditions not met for auto-connect`);
     }
+
+    return () => {
+      debugLog(`[AUTO-CONNECT-${effectId}] Effect cleanup called`);
+    };
   }, [shouldAutoConnect, initialMessages, isConnected, user, connect]);
 
   // Title click handler (10 clicks in 3 seconds for debug button + dev panel)

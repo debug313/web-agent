@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 // LEGACY 10-4-25: Removed getUserTokenLimit import - now using database total_tokens_granted
 import { USAGE_CONFIG } from '@/lib/config';
 import { debugLog } from '@/lib/debug';
@@ -78,7 +78,8 @@ export function useTokenTracking({ user, userUsage, userRef }: UseTokenTrackingP
   // }, [tokenUsage, user]);
 
   // Helper function to save token usage to backend
-  const saveTokenUsage = async (usage: TokenUsage) => {
+  // Memoized to ensure stable reference and prevent unnecessary recreations
+  const saveTokenUsage = useCallback(async (usage: TokenUsage) => {
     // VERIFICATION LOGGING - Show what's being saved to database
     debugLog('========== SAVING TOKEN USAGE ==========');
     debugLog('Total tokens to save:', usage.total);
@@ -146,10 +147,11 @@ export function useTokenTracking({ user, userUsage, userRef }: UseTokenTrackingP
     } catch (error) {
       console.error('Error saving token usage:', error);
     }
-  };
+  }, [userRef]); // Only depends on userRef which is stable
 
   // Update token usage (typically called from WebRTC events)
-  const updateTokenUsage = (newUsage: Partial<TokenUsage>) => {
+  // Memoized to ensure stable reference
+  const updateTokenUsage = useCallback((newUsage: Partial<TokenUsage>) => {
     setTokenUsage(prev => {
       const updated = {
         ...prev,
@@ -164,10 +166,11 @@ export function useTokenTracking({ user, userUsage, userRef }: UseTokenTrackingP
       };
       return updated;
     });
-  };
+  }, []); // No dependencies - uses setTokenUsage which is stable
 
   // Check token limit and return status
-  const checkTokenLimit = () => {
+  // Memoized to ensure stable reference
+  const checkTokenLimit = useCallback(() => {
     let currentTokens = 0;
     let tokenLimit = USAGE_CONFIG.TOTAL_FREE_TOKENS; // Default for email users (3000)
 
@@ -190,7 +193,7 @@ export function useTokenTracking({ user, userUsage, userRef }: UseTokenTrackingP
       isAtLimit: currentTokens >= tokenLimit,
       usagePercentage: Math.min((currentTokens / tokenLimit) * 100, 100),
     };
-  };
+  }, [user, userUsage, tokenUsage]); // Depends on current user and token state
 
   // Get display values for UI
   return {

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useCallback } from 'react';
 import {
   RealtimeAgent,
   RealtimeSession,
@@ -95,6 +95,9 @@ export function useRealtimeSession({
 
   // Track whether initial messages have been loaded (for resume feature)
   const initialMessagesLoadedRef = useRef(false);
+
+  // Connection lock to prevent concurrent connection attempts
+  const isConnectingRef = useRef(false);
 
   // Enhanced disconnect function that fully cleans up WebRTC resources
   // Stops ALL tracks (sender AND receiver) and nullifies session reference
@@ -463,16 +466,22 @@ export function useRealtimeSession({
 
   // Connect/disconnect function
   // Following SDK pattern: reuse same session, don't recreate on disconnect
-  const connect = async () => {
+  // Memoized to prevent recreation on every render and ensure stable reference
+  const connect = useCallback(async () => {
     debugLog('[CONNECT] ========== CONNECT FUNCTION CALLED ==========');
     debugLog('[CONNECT] Timestamp:', Date.now());
     debugLog('[CONNECT] isConnected state:', isConnected);
     debugLog('[CONNECT] session.current exists:', !!session.current);
+    debugLog('[CONNECT] isConnectingRef.current:', isConnectingRef.current);
 
     if (isConnected) {
       // Disconnect: fully clean up WebRTC resources
       debugLog('[CONNECT] DISCONNECT PATH - isConnected=true, calling forceFullDisconnect()');
       const startTime = Date.now();
+
+      // Clear connection lock before disconnect
+      isConnectingRef.current = false;
+      debugLog('[CONNECT] Cleared isConnectingRef before disconnect');
 
       forceFullDisconnect();
 
@@ -484,6 +493,18 @@ export function useRealtimeSession({
       callbacksRef.current.logClientEvent({ type: 'disconnected' });
       debugLog('[CONNECT] ========== DISCONNECT COMPLETE ==========');
     } else {
+      // CONNECTION LOCK: Prevent concurrent connection attempts
+      if (isConnectingRef.current) {
+        debugLog('[CONNECT] BLOCKED - Connection already in progress!');
+        debugLog('[CONNECT] Ignoring duplicate connection attempt');
+        console.warn('Connection already in progress. Ignoring duplicate attempt.');
+        return;
+      }
+
+      // Set connection lock
+      isConnectingRef.current = true;
+      debugLog('[CONNECT] Set isConnectingRef=true - connection lock acquired');
+
       // Connect: session already exists from mount, just connect it
       debugLog('[CONNECT] CONNECT PATH - isConnected=false, establishing connection');
       debugLog('[CONNECT] Getting OpenAI token...');
@@ -527,6 +548,9 @@ export function useRealtimeSession({
           debugLog('[CONNECT] WARNING: peerConnection not found after successful connect!');
         }
 
+        // Clear connection lock after successful connect
+        isConnectingRef.current = false;
+        debugLog('[CONNECT] Cleared isConnectingRef after successful connect');
         debugLog('[CONNECT] ========== CONNECT COMPLETE ==========');
       } catch (error) {
         const connectTime = Date.now() - connectStart;
@@ -538,10 +562,14 @@ export function useRealtimeSession({
           type: 'connection_error',
           error: error instanceof Error ? error.message : String(error)
         });
+
+        // Clear connection lock after error
+        isConnectingRef.current = false;
+        debugLog('[CONNECT] Cleared isConnectingRef after error');
         debugLog('[CONNECT] ========== CONNECT FAILED ==========');
       }
     }
-  };
+  }, [isConnected]); // Only depends on isConnected state
 
   // Mute/unmute function
   const toggleMute = async () => {
