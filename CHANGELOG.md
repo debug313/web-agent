@@ -73,6 +73,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Previous messages are now injected into session right after connection succeeds rather than in reactive event handler
 - Removed faulty history_updated event handler that prevented message injection due to timing issues
 - Fixed chat history detail page to be scrollable when viewing long conversations
+- Fixed resume chat to work multiple times in same session by resetting message loaded flag when initialMessages changes
 
 ## [2025-10-21]
 

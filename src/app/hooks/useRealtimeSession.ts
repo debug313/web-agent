@@ -97,6 +97,15 @@ export function useRealtimeSession({
   // Track whether initial messages have been loaded (for resume feature)
   const initialMessagesLoadedRef = useRef(false);
 
+  // Reset the loaded flag when initialMessages changes (for multiple resume operations)
+  useEffect(() => {
+    initialMessagesLoadedRef.current = false;
+    debugLog('[RESUME] Reset initialMessagesLoadedRef due to initialMessages change', {
+      hasInitialMessages: !!initialMessages,
+      messageCount: initialMessages?.length || 0
+    });
+  }, [initialMessages]);
+
   // Connection lock to prevent concurrent connection attempts
   const isConnectingRef = useRef(false);
 
