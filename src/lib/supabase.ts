@@ -42,4 +42,6 @@ export interface UserUsage {
   audio_input_cached_tokens: number;
   audio_output_tokens: number;
   total_tokens_granted: number;
+  // 2025-10-27: Pay-as-you-go token purchases
+  purchased_tokens: number;
 }
