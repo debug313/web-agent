@@ -72,10 +72,74 @@ export async function POST(req: NextRequest) {
     // Handle different event types
     switch (event.type) {
       case 'checkout.session.completed': {
-        // New subscription created
         const session = event.data.object as Stripe.Checkout.Session;
 
-        // Extract metadata (user_id and email from our checkout creation)
+        // 2025-10-27: Check if this is a token purchase (mode=payment) or subscription
+        if (session.mode === 'payment') {
+          // TOKEN PURCHASE (new pay-as-you-go model)
+          const email = session.customer_email || session.customer_details?.email;
+          const stripeCustomerId = session.customer as string;
+          const tokenCount = parseInt(session.metadata?.token_count || '50000');
+
+          if (!email) {
+            console.error('No email found in token purchase checkout session');
+            break;
+          }
+
+          console.log(`Token purchase completed for email: ${email}, tokens: ${tokenCount}`);
+
+          // Create or update user in Supabase
+          const serverSupabase = createServerSupabaseClient();
+
+          // First, check if user already exists with this email
+          const { data: existingUser } = await serverSupabase
+            .from('user_usage')
+            .select('*')
+            .eq('email', email.toLowerCase())
+            .single();
+
+          if (existingUser) {
+            // User exists - add tokens to their account
+            const { error } = await serverSupabase
+              .from('user_usage')
+              .update({
+                purchased_tokens: (existingUser.purchased_tokens || 0) + tokenCount,
+                total_tokens_granted: (existingUser.total_tokens_granted || 0) + tokenCount,
+                stripe_customer_id: stripeCustomerId,  // Update customer ID if not set
+                updated_at: new Date().toISOString()
+              })
+              .eq('email', email.toLowerCase());
+
+            if (error) {
+              console.error('Failed to add tokens to existing user:', error);
+            } else {
+              console.log(`Added ${tokenCount} tokens to existing user: ${email}`);
+            }
+          } else {
+            // New user - create Supabase auth user first, then usage record
+            // Note: We can't create auth users directly from webhook without user interaction
+            // Instead, create usage record and let user authenticate later
+            const { error } = await serverSupabase
+              .from('user_usage')
+              .insert({
+                email: email.toLowerCase(),
+                purchased_tokens: tokenCount,
+                total_tokens_granted: tokenCount,
+                stripe_customer_id: stripeCustomerId,
+                created_at: new Date().toISOString(),
+                updated_at: new Date().toISOString()
+              });
+
+            if (error) {
+              console.error('Failed to create user usage record for token purchase:', error);
+            } else {
+              console.log(`Created new user usage record for: ${email} with ${tokenCount} tokens`);
+            }
+          }
+          break;
+        }
+
+        // SUBSCRIPTION (existing flow)
         const userId = session.metadata?.user_id;
         const email = session.metadata?.email || session.customer_email;
 

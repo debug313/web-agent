@@ -194,9 +194,11 @@ export function useSubscription({ tokenUsage, onUserUsageUpdate }: UseSubscripti
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const subscriptionStatus = params.get('subscription');
+    const purchaseStatus = params.get('purchase');  // 2025-10-27: Token purchase
 
+    // Handle subscription checkout return
     if (subscriptionStatus === 'success') {
-      debugLog('Detected return from Stripe checkout - refreshing subscription data');
+      debugLog('Detected return from Stripe subscription checkout - refreshing data');
 
       // Clean URL immediately to prevent re-triggers
       window.history.replaceState({}, '', window.location.pathname);
@@ -224,9 +226,45 @@ export function useSubscription({ tokenUsage, onUserUsageUpdate }: UseSubscripti
         }
       });
     } else if (subscriptionStatus === 'cancelled') {
-      // User cancelled the checkout
-      debugLog('User cancelled Stripe checkout');
-      // Clean URL
+      // User cancelled the subscription checkout
+      debugLog('User cancelled Stripe subscription checkout');
+      window.history.replaceState({}, '', window.location.pathname);
+    }
+
+    // Handle token purchase return (2025-10-27)
+    if (purchaseStatus === 'success') {
+      debugLog('Detected return from token purchase - refreshing user data');
+
+      // Clean URL immediately to prevent re-triggers
+      window.history.replaceState({}, '', window.location.pathname);
+
+      // Initial attempt to load updated data (webhook might be done already)
+      checkAuthAndLoadUsage().then(() => {
+        // Check if purchased tokens were added
+        const hasPurchasedTokens = (userUsageRef.current?.purchased_tokens || 0) > 0;
+
+        if (!hasPurchasedTokens) {
+          debugLog('Tokens not added yet, scheduling retry for webhook race condition');
+
+          // Retry after 2 seconds if tokens not added (webhook might be processing)
+          setTimeout(async () => {
+            debugLog('Retrying token purchase data fetch');
+            await checkAuthAndLoadUsage();
+
+            // Final check after retry
+            if ((userUsageRef.current?.purchased_tokens || 0) === 0) {
+              console.warn('Tokens still not added after retry - webhook may be delayed');
+            } else {
+              debugLog('Tokens successfully added after retry');
+            }
+          }, 2000);
+        } else {
+          debugLog('Tokens already added on first fetch');
+        }
+      });
+    } else if (purchaseStatus === 'cancelled') {
+      // User cancelled the token purchase
+      debugLog('User cancelled token purchase');
       window.history.replaceState({}, '', window.location.pathname);
     }
   }, []); // Only run once on mount
