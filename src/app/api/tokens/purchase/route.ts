@@ -69,8 +69,21 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    // 2025-10-27: Get userId from request body (from signup flow)
+    const body = await req.json();
+    const { userId } = body;
+
+    if (!userId) {
+      return NextResponse.json(
+        { error: 'Missing user ID. Please complete signup first.' },
+        { status: 400 }
+      );
+    }
+
+    console.log(`Token purchase requested by user: ${userId}`);
+
     // Create Stripe Checkout Session
-    // 2025-10-27: One-time payment, collects email + card together
+    // 2025-10-27: One-time payment with userId in metadata to link payment to auth user
     const session = await stripe.checkout.sessions.create({
       payment_method_types: ['card'],
       line_items: [
@@ -84,6 +97,7 @@ export async function POST(req: NextRequest) {
       customer_creation: 'always',  // Always create a Stripe customer
       // Metadata for webhook processing
       metadata: {
+        user_id: userId,  // KEY: Pass authenticated user ID to webhook
         token_count: '50000',
         type: 'token_pack',
       },
@@ -96,7 +110,7 @@ export async function POST(req: NextRequest) {
       automatic_tax: { enabled: true },
     });
 
-    console.log(`Token purchase checkout session created: ${session.id}`);
+    console.log(`Token purchase checkout session created: ${session.id} for user: ${userId}`);
 
     // Return checkout URL for redirect
     return NextResponse.json({

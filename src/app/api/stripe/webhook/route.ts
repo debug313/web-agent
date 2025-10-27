@@ -76,66 +76,50 @@ export async function POST(req: NextRequest) {
 
         // 2025-10-27: Check if this is a token purchase (mode=payment) or subscription
         if (session.mode === 'payment') {
-          // TOKEN PURCHASE (new pay-as-you-go model)
+          // TOKEN PURCHASE (new pay-as-you-go model with pre-auth)
+          const userId = session.metadata?.user_id;
           const email = session.customer_email || session.customer_details?.email;
           const stripeCustomerId = session.customer as string;
           const tokenCount = parseInt(session.metadata?.token_count || '50000');
+
+          if (!userId) {
+            console.error('No user_id found in token purchase metadata - cannot link to auth user');
+            break;
+          }
 
           if (!email) {
             console.error('No email found in token purchase checkout session');
             break;
           }
 
-          console.log(`Token purchase completed for email: ${email}, tokens: ${tokenCount}`);
+          console.log(`Token purchase completed for user: ${userId}, email: ${email}, tokens: ${tokenCount}`);
 
-          // Create or update user in Supabase
+          // Upsert user_usage record with user_id (prevents orphaned records)
           const serverSupabase = createServerSupabaseClient();
-
-          // First, check if user already exists with this email
-          const { data: existingUser } = await serverSupabase
+          const { error } = await serverSupabase
             .from('user_usage')
-            .select('*')
-            .eq('email', email.toLowerCase())
-            .single();
+            .upsert({
+              user_id: userId,  // KEY: Links to auth user (prevents orphans)
+              email: email.toLowerCase(),
+              purchased_tokens: tokenCount,
+              total_tokens_granted: tokenCount,
+              stripe_customer_id: stripeCustomerId,
+              subscription_status: 'free',  // Not a subscription
+              updated_at: new Date().toISOString()
+            }, {
+              onConflict: 'user_id'  // KEY: Upsert on user_id, not email
+            });
 
-          if (existingUser) {
-            // User exists - add tokens to their account
-            const { error } = await serverSupabase
-              .from('user_usage')
-              .update({
-                purchased_tokens: (existingUser.purchased_tokens || 0) + tokenCount,
-                total_tokens_granted: (existingUser.total_tokens_granted || 0) + tokenCount,
-                stripe_customer_id: stripeCustomerId,  // Update customer ID if not set
-                updated_at: new Date().toISOString()
-              })
-              .eq('email', email.toLowerCase());
-
-            if (error) {
-              console.error('Failed to add tokens to existing user:', error);
-            } else {
-              console.log(`Added ${tokenCount} tokens to existing user: ${email}`);
-            }
-          } else {
-            // New user - create Supabase auth user first, then usage record
-            // Note: We can't create auth users directly from webhook without user interaction
-            // Instead, create usage record and let user authenticate later
-            const { error } = await serverSupabase
-              .from('user_usage')
-              .insert({
-                email: email.toLowerCase(),
-                purchased_tokens: tokenCount,
-                total_tokens_granted: tokenCount,
-                stripe_customer_id: stripeCustomerId,
-                created_at: new Date().toISOString(),
-                updated_at: new Date().toISOString()
-              });
-
-            if (error) {
-              console.error('Failed to create user usage record for token purchase:', error);
-            } else {
-              console.log(`Created new user usage record for: ${email} with ${tokenCount} tokens`);
-            }
+          if (error) {
+            console.error('Failed to upsert user_usage record for token purchase:', error);
+            // Return 500 so Stripe retries
+            return NextResponse.json(
+              { error: 'Database update failed' },
+              { status: 500 }
+            );
           }
+
+          console.log(`Token purchase successful: ${tokenCount} tokens added for user ${userId}`);
           break;
         }
 

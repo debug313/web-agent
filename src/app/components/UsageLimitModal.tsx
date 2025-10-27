@@ -17,15 +17,25 @@ interface UsageLimitModalProps {
   userUsage?: UserUsage | null;
 }
 
+// Modal screens for authentication flow
+type ModalScreen = 'choose_action' | 'signup_email' | 'loading_signup';
+
 export function UsageLimitModal({ isOpen, onClose, remainingSeconds, remainingTokens, user, userUsage }: UsageLimitModalProps) {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [email, setEmail] = useState('');
-  const [emailSent, setEmailSent] = useState(false);
-  const [isReturningUser, setIsReturningUser] = useState(false);
   const [selectedTier, setSelectedTier] = useState<'basic' | 'pro' | null>(null);
   const [showSubscriptionOptions, setShowSubscriptionOptions] = useState(false);
   const [userTier, setUserTier] = useState<'free' | 'basic' | 'pro'>('free');
+
+  // 2025-10-27: New signup flow state
+  const [screen, setScreen] = useState<ModalScreen>('choose_action');
+  const [signupEmail, setSignupEmail] = useState('');
+  const [signupError, setSignupError] = useState<string | null>(null);
+
+  // Magic link state (for existing sign-in flow)
+  const [email, setEmail] = useState('');
+  const [emailSent, setEmailSent] = useState(false);
+  const [isReturningUser, setIsReturningUser] = useState(false);
 
   // Determine user tier based on stripe_price_id (independent of subscription_status)
   useEffect(() => {
@@ -253,7 +263,8 @@ export function UsageLimitModal({ isOpen, onClose, remainingSeconds, remainingTo
     setError(null);
 
     try {
-      // 2025-10-27: Token purchase - no auth required, Stripe collects email + card
+      // 2025-10-27: OLD - Token purchase with no auth (creates orphaned records)
+      // This is replaced by handleSignupAndPurchase below
       const response = await fetch('/api/tokens/purchase', {
         method: 'POST',
         headers: {
@@ -277,6 +288,77 @@ export function UsageLimitModal({ isOpen, onClose, remainingSeconds, remainingTo
       console.error('Token purchase error:', err);
       setError(err instanceof Error ? err.message : 'Failed to start checkout');
       setIsLoading(false);
+    }
+  };
+
+  // 2025-10-27: NEW - Sign up flow with email collection before payment
+  const handleSignupClick = () => {
+    setScreen('signup_email');
+    setSignupError(null);
+  };
+
+  const handleSignupSubmit = async () => {
+    setSignupError(null);
+
+    // Validate email
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!signupEmail || !emailRegex.test(signupEmail)) {
+      setSignupError('Please enter a valid email address');
+      return;
+    }
+
+    setScreen('loading_signup');
+
+    try {
+      // Step 1: Create auth user via /api/auth/signup
+      debugLog('[Signup] Creating auth user for:', signupEmail);
+
+      const signupResponse = await fetch('/api/auth/signup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: signupEmail.trim().toLowerCase() })
+      });
+
+      if (!signupResponse.ok) {
+        const data = await signupResponse.json();
+        throw new Error(data.error || 'Failed to create account');
+      }
+
+      const { userId, created } = await signupResponse.json();
+
+      debugLog('[Signup] Auth user created/found:', {
+        userId,
+        created,
+        email: signupEmail
+      });
+
+      // Step 2: Proceed to token purchase with userId
+      const purchaseResponse = await fetch('/api/tokens/purchase', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId })
+      });
+
+      if (!purchaseResponse.ok) {
+        const data = await purchaseResponse.json();
+        throw new Error(data.error || 'Failed to create checkout session');
+      }
+
+      const { url } = await purchaseResponse.json();
+
+      if (!url) {
+        throw new Error('No checkout URL received');
+      }
+
+      debugLog('[Signup] Redirecting to Stripe checkout');
+
+      // Step 3: Redirect to Stripe checkout
+      window.location.href = url;
+
+    } catch (err) {
+      console.error('[Signup] Error:', err);
+      setSignupError(err instanceof Error ? err.message : 'Failed to sign up');
+      setScreen('signup_email');
     }
   };
 
@@ -485,126 +567,125 @@ export function UsageLimitModal({ isOpen, onClose, remainingSeconds, remainingTo
             )}
           </>
         ) : (
-          // Token Purchase State - For new users (no authentication required upfront)
-          // 2025-10-27: New pay-as-you-go model - collect email + card together in Stripe
+          // 2025-10-27: New authentication + purchase flow (prevents orphaned records)
           <>
-            <h2 className="text-xl font-semibold text-[#ececec] mb-4">
-              Purchase Tokens to Use Agent Alex
-            </h2>
+            {screen === 'choose_action' && (
+              // Screen 1: Choose between Sign In or Sign Up & Buy
+              <>
+                <h2 className="text-xl font-semibold text-[#ececec] mb-4">
+                  Sign In to Use Agent Alex
+                </h2>
 
-            <p className="text-[#a0a0a0] mb-6">
-              Get 50,000 tokens to start using the AI voice agent. Pay once, use anytime.
-            </p>
-
-            {/* Token Pack Option */}
-            <div className="border border-blue-500 bg-blue-500/10 rounded-lg p-6 mb-6">
-              <div className="text-center mb-4">
-                <h3 className="text-2xl font-bold text-[#ececec] mb-2">50,000 Tokens</h3>
-                <p className="text-4xl font-bold text-[#ececec]">
-                  $9.99
+                <p className="text-[#a0a0a0] mb-6">
+                  Choose an option to get started with the AI voice agent
                 </p>
-                <p className="text-sm text-[#a0a0a0] mt-2">One-time payment</p>
-              </div>
 
-              <ul className="text-sm text-[#a0a0a0] space-y-2 mb-6">
-                <li>• Full access to AI voice agent</li>
-                <li>• Make phone calls on your behalf</li>
-                <li>• Web search and real-time info</li>
-                <li>• No monthly commitment</li>
-                <li>• Tokens never expire</li>
-              </ul>
+                {/* Sign In Button */}
+                <Button
+                  onClick={handleGoogleSignIn}
+                  disabled={isLoading}
+                  variant="primary"
+                  className="w-full text-[#ececec] mb-4"
+                >
+                  Sign In with Google
+                </Button>
 
-              <Button
-                onClick={handleTokenPurchase}
-                disabled={isLoading}
-                variant="primary"
-                className="w-full text-[#ececec] text-lg py-3"
-              >
-                {isLoading ? 'Loading...' : 'Get Started for $9.99'}
-              </Button>
-            </div>
+                {/* Sign Up & Buy Button */}
+                <div className="border border-blue-500 bg-blue-500/10 rounded-lg p-4 mb-4">
+                  <div className="text-center mb-3">
+                    <p className="text-sm text-[#ececec] mb-1">New user?</p>
+                    <p className="text-2xl font-bold text-[#ececec]">
+                      $9.99 <span className="text-sm font-normal text-[#a0a0a0]">for 50,000 tokens</span>
+                    </p>
+                  </div>
+                  <Button
+                    onClick={handleSignupClick}
+                    disabled={isLoading}
+                    variant="primary"
+                    className="w-full text-[#ececec]"
+                  >
+                    Sign Up & Buy Tokens
+                  </Button>
+                </div>
 
-            {/* Error Message */}
-            {error && (
-              <div className="p-3 bg-red-900/20 border border-red-900/50 rounded-lg mb-4">
-                <p className="text-sm text-red-400">{error}</p>
-              </div>
+                {/* Error Message */}
+                {error && (
+                  <div className="p-3 bg-red-900/20 border border-red-900/50 rounded-lg mb-4">
+                    <p className="text-sm text-red-400">{error}</p>
+                  </div>
+                )}
+
+                <Button
+                  onClick={onClose}
+                  variant="outline"
+                  className="w-full text-[#ececec]"
+                >
+                  Maybe Later
+                </Button>
+              </>
             )}
 
-            {/* Security Notice */}
-            <div className="p-3 bg-[#1a1a1a] rounded-lg mb-4">
-              <p className="text-xs text-[#a0a0a0] text-center">
-                Secure payment powered by Stripe. You will enter your email and payment details on the next page.
-              </p>
-            </div>
+            {screen === 'signup_email' && (
+              // Screen 2: Collect email for sign-up
+              <>
+                <h2 className="text-xl font-semibold text-[#ececec] mb-4">
+                  Create Your Account
+                </h2>
 
-            <Button
-              onClick={onClose}
-              variant="outline"
-              className="w-full text-[#ececec]"
-            >
-              Maybe Later
-            </Button>
-          </>
-        )}
-          // Email Sent State
-          <>
-            <h2 className="text-xl font-semibold text-[#ececec] mb-4">
-              {isReturningUser ? 'Welcome Back!' : 'Check Your Email!'}
-            </h2>
+                <p className="text-[#a0a0a0] mb-6">
+                  Enter your email to create an account and purchase 50,000 tokens for $9.99
+                </p>
 
-            <p className="text-[#a0a0a0] mb-6">
-              {isReturningUser
-                ? <>We&apos;ve sent a sign-in link to <strong className="text-[#ececec]">{email}</strong>. Click it to sign in on this device.</>
-                : <>We&apos;ve sent a verification link to <strong className="text-[#ececec]">{email}</strong></>}
-            </p>
+                <input
+                  type="email"
+                  value={signupEmail}
+                  onChange={(e) => setSignupEmail(e.target.value)}
+                  placeholder="your@email.com"
+                  className="w-full px-4 py-3 bg-[#1a1a1a] border border-[#404040] rounded-lg text-[#ececec] mb-4 focus:outline-none focus:border-blue-500"
+                  onKeyDown={(e) => e.key === 'Enter' && handleSignupSubmit()}
+                />
 
-            <div className="space-y-4">
-              <div className="p-4 bg-[#1a1a1a] rounded-lg">
-                <ol className="text-sm text-[#a0a0a0] space-y-2">
-                  <li>1. Check your inbox (and spam folder)</li>
-                  <li>2. Click the sign-in link</li>
-                  <li>3. {isReturningUser
-                    ? 'You\'ll be signed in on the device where you click the link'
-                    : 'Return here to continue using the voice agent'}</li>
-                </ol>
-              </div>
+                {/* Error Message */}
+                {signupError && (
+                  <div className="p-3 bg-red-900/20 border border-red-900/50 rounded-lg mb-4">
+                    <p className="text-sm text-red-400">{signupError}</p>
+                  </div>
+                )}
 
-              <div className="text-center text-xs text-[#606060]">
-                The link will expire in 1 hour
-              </div>
+                <Button
+                  onClick={handleSignupSubmit}
+                  variant="primary"
+                  className="w-full text-[#ececec] mb-3"
+                >
+                  Continue to Payment
+                </Button>
 
-              {/* Additional help for returning users */}
-              {isReturningUser && (
-                <div className="p-3 bg-green-900/20 border border-green-900/30 rounded-lg">
-                  <p className="text-xs text-green-400">
-                    <strong>Already signed in elsewhere?</strong> After clicking the link on any device,
-                    re-enter your email here to refresh your status.
-                  </p>
+                <Button
+                  onClick={() => setScreen('choose_action')}
+                  variant="outline"
+                  className="w-full text-[#ececec]"
+                >
+                  Back
+                </Button>
+              </>
+            )}
+
+            {screen === 'loading_signup' && (
+              // Screen 3: Loading state
+              <>
+                <h2 className="text-xl font-semibold text-[#ececec] mb-4">
+                  Creating Your Account...
+                </h2>
+
+                <div className="flex justify-center items-center py-8">
+                  <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-500"></div>
                 </div>
-              )}
 
-              <Button
-                onClick={() => {
-                  setEmailSent(false);
-                  setEmail('');
-                  setError(null);
-                  setIsReturningUser(false);
-                }}
-                variant="outline"
-                className="w-full text-[#ececec]"
-              >
-                Use Different Email
-              </Button>
-
-              <Button
-                onClick={onClose}
-                variant="primary"
-                className="w-full text-[#ececec]"
-              >
-                Close
-              </Button>
-            </div>
+                <p className="text-center text-[#a0a0a0]">
+                  Please wait while we set up your account and prepare the checkout.
+                </p>
+              </>
+            )}
           </>
         )}
       </div>
