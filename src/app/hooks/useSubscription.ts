@@ -52,6 +52,58 @@ export function useSubscription({ tokenUsage, onUserUsageUpdate }: UseSubscripti
     debugLog('[AUTH DEBUG] Setting isLoadingAuth = true');
     setIsLoadingAuth(true);
 
+    // TODO: TEMPORARY YC DEMO BYPASS - DELETE AFTER YC APPLICATION REVIEW
+    // Check URL for YC demo parameter - bypasses auth for demo purposes
+    const urlParams = typeof window !== 'undefined'
+      ? new URLSearchParams(window.location.search)
+      : null;
+    const isDemoMode = urlParams?.get('demo') === '1';
+
+    if (isDemoMode) {
+      debugLog('[DEMO] Demo mode activated - creating mock user with 1M tokens');
+      // Create mock user for YC demo
+      const mockUser = {
+        id: 'demo-user-' + Date.now(),
+        email: 'demo@example.com',
+        aud: 'authenticated',
+        role: 'authenticated',
+        created_at: new Date().toISOString(),
+        app_metadata: {},
+        user_metadata: {},
+      } as User;
+
+      const mockUsage = {
+        user_id: mockUser.id,
+        email: mockUser.email,
+        total_tokens_granted: 1000000, // 1M tokens for unlimited demo
+        purchased_tokens: 0,
+        subscription_status: 'free' as const,
+        stripe_customer_id: null,
+        stripe_price_id: null,
+        text_input_tokens: 0,
+        text_output_tokens: 0,
+        audio_input_tokens: 0,
+        audio_output_tokens: 0,
+        text_input_cached_tokens: 0,
+        audio_input_cached_tokens: 0,
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      } as UserUsage;
+
+      setUser(mockUser);
+      setUserUsage(mockUsage);
+
+      if (onUserUsageUpdate) {
+        onUserUsageUpdate(mockUsage);
+      }
+
+      isCheckingAuth.current = false;
+      setIsLoadingAuth(false);
+      debugLog('[DEMO] Mock user created successfully');
+      return; // Skip normal auth flow
+    }
+    // END YC DEMO BYPASS
+
     try {
       // Check if user is authenticated
       debugLog('[AUTH DEBUG] Calling supabase.auth.getUser()');

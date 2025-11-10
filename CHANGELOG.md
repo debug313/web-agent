@@ -59,6 +59,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2025-11-10]
+
+### Added
+- Temporary demo mode accessed via URL parameter for application review
+- Demo mode bypasses authentication and provides 1M tokens for unlimited testing
+- Accessible via ?demo=1 URL parameter without requiring login or payment
+- Full app functionality available in demo mode including chat voice and phone calls
+- TODO: Remove after application review period ends
+
 ## [2025-10-22]
 
 ### Added
