@@ -60,7 +60,7 @@ export function useSubscription({ tokenUsage, onUserUsageUpdate }: UseSubscripti
     const isDemoMode = urlParams?.get('demo') === '1';
 
     if (isDemoMode) {
-      debugLog('[DEMO] Demo mode activated - creating mock user with 1M tokens');
+      debugLog('[DEMO] Demo mode activated - creating mock user with 25k tokens');
       // Create mock user for YC demo
       const mockUser = {
         id: 'demo-user-' + Date.now(),
@@ -75,7 +75,7 @@ export function useSubscription({ tokenUsage, onUserUsageUpdate }: UseSubscripti
       const mockUsage = {
         user_id: mockUser.id,
         email: mockUser.email,
-        total_tokens_granted: 1000000, // 1M tokens for unlimited demo
+        total_tokens_granted: 25000, // 25k tokens for demo
         purchased_tokens: 0,
         subscription_status: 'free' as const,
         stripe_customer_id: null,
