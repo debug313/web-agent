@@ -68,6 +68,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Full app functionality available in demo mode including chat voice and phone calls
 - TODO: Remove after application review period ends
 
+### Fixed
+- Fixed demo mode to bypass Supabase session checks that prevented connecting
+- Demo users can now successfully create and save chat sessions without authentication
+- Token usage tracking skips database operations for demo users
+- All database bypass operations clearly marked for removal after review
+
 ## [2025-10-22]
 
 ### Added
