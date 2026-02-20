@@ -358,14 +358,6 @@ function HomeContent() {
   // Chat session management helpers
   // Memoized to prevent connect function from recreating on every render
   const createChatSession = useCallback(async (userId: string): Promise<string> => {
-    // TODO: TEMPORARY YC DEMO BYPASS - DELETE AFTER YC APPLICATION REVIEW
-    // Skip database session creation for demo users
-    if (userId.startsWith('demo-user-')) {
-      debugLog('[DEMO] Skipping chat session creation for demo user');
-      return 'demo-session-' + Date.now();
-    }
-    // END YC DEMO BYPASS
-
     const { data: { session } } = await supabase.auth.getSession();
     if (!session) {
       throw new Error('No session available');
@@ -385,14 +377,6 @@ function HomeContent() {
 
   const saveChatSession = useCallback(async (sessionId: string | null, messages: RealtimeItem[]) => {
     if (!sessionId || messages.length === 0) return;
-
-    // TODO: TEMPORARY YC DEMO BYPASS - DELETE AFTER YC APPLICATION REVIEW
-    // Skip saving chat sessions for demo users
-    if (sessionId.startsWith('demo-session-')) {
-      debugLog('[DEMO] Skipping chat session save for demo user');
-      return;
-    }
-    // END YC DEMO BYPASS
 
     const { data: { session } } = await supabase.auth.getSession();
     if (!session) {

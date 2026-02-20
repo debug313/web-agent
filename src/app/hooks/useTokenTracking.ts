@@ -115,15 +115,6 @@ export function useTokenTracking({ user, userUsage, userRef }: UseTokenTrackingP
       return;
     }
 
-    // TODO: TEMPORARY YC DEMO BYPASS - DELETE AFTER YC APPLICATION REVIEW
-    // Skip saving token usage for demo users
-    if (currentUser.id.startsWith('demo-user-')) {
-      debugLog('[DEMO] Skipping token usage save for demo user');
-      debugLog('========================================');
-      return;
-    }
-    // END YC DEMO BYPASS
-
     try {
       // Get session token for authentication
       const { data: { session } } = await supabase.auth.getSession();
